@@ -60,10 +60,10 @@ export const DashboardView: React.FC<{
   // Customer Satisfaction & NPS
   const avgRating = feedbacks.length > 0 
     ? (feedbacks.reduce((acc, f) => acc + f.rating, 0) / feedbacks.length).toFixed(1) 
-    : '4.9';
+    : '–';
   const promoters = feedbacks.filter(f => f.rating === 5).length;
   const detractors = feedbacks.filter(f => f.rating <= 3).length;
-  const npsScore = feedbacks.length > 0 ? Math.round(((promoters - detractors) / feedbacks.length) * 100) : 85;
+  const npsScore = feedbacks.length > 0 ? Math.round(((promoters - detractors) / feedbacks.length) * 100) : 0;
 
   // Category counts
   const categoryCounts: Record<string, number> = {
@@ -84,11 +84,11 @@ export const DashboardView: React.FC<{
   });
 
   const categoryChartData = [
-    { category: 'MacBook', count: categoryCounts.macbook || 1, color: '#7C3AED' },
-    { category: 'iPhone / Mobile', count: categoryCounts.mobile || 1, color: '#2563EB' },
-    { category: 'Windows Laptop', count: categoryCounts.laptop || 1, color: '#14B8A6' },
-    { category: 'iPad / Tablet', count: categoryCounts.tablet || 1, color: '#F97316' },
-    { category: 'Electronics', count: (categoryCounts.electronics + categoryCounts.accessories + categoryCounts.software) || 1, color: '#EC4899' }
+    { category: 'MacBook', count: categoryCounts.macbook, color: '#7C3AED' },
+    { category: 'iPhone / Mobile', count: categoryCounts.mobile, color: '#2563EB' },
+    { category: 'Windows Laptop', count: categoryCounts.laptop, color: '#14B8A6' },
+    { category: 'iPad / Tablet', count: categoryCounts.tablet, color: '#F97316' },
+    { category: 'Electronics', count: (categoryCounts.electronics + categoryCounts.accessories + categoryCounts.software), color: '#EC4899' }
   ];
 
   // Technician performance
@@ -98,29 +98,36 @@ export const DashboardView: React.FC<{
     const completed = techJobs.filter(j => j.status === 'ready' || j.status === 'delivered').length;
     return {
       name: tech.name,
-      completedJobs: completed || 3,
-      rating: 4.9
+      completedJobs: completed,
+      rating: 5
     };
   });
 
-  // Revenue chart dataset
-  const weeklyRevenueData: RevenueDataPoint[] = [
-    { label: 'Mon', revenue: 14200, jobs: 4 },
-    { label: 'Tue', revenue: 22800, jobs: 6 },
-    { label: 'Wed', revenue: 38400, jobs: 9 },
-    { label: 'Thu', revenue: 29500, jobs: 7 },
-    { label: 'Fri', revenue: 46200, jobs: 11 },
-    { label: 'Sat', revenue: 52800, jobs: 14 },
-    { label: 'Sun', revenue: 19400, jobs: 5 }
-  ];
-
-  const monthlyRevenueData: RevenueDataPoint[] = [
-    { label: 'May', revenue: 184000, jobs: 62 },
-    { label: 'Jun', revenue: 215000, jobs: 74 },
-    { label: 'Jul', revenue: 268000, jobs: 89 },
-    { label: 'Aug', revenue: 312000, jobs: 104 },
-    { label: 'Sep (MTD)', revenue: 284500, jobs: 88 }
-  ];
+  // Revenue chart dataset (real numbers from invoices & jobs)
+  const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const weeklyRevenueData: RevenueDataPoint[] = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date();
+    d.setDate(d.getDate() - (6 - i));
+    const key = dayKey(d);
+    return {
+      label: d.toLocaleDateString('en-IN', { weekday: 'short' }),
+      revenue: invoices.filter(inv => (inv.date || '').substring(0, 10) === key).reduce((s2, inv) => s2 + (inv.paidAmount || 0), 0),
+      jobs: jobs.filter(j => (j.receivedDate || '').substring(0, 10) === key).length
+    };
+  });
+  const monthlyRevenueData: RevenueDataPoint[] = Array.from({ length: 6 }, (_, i) => {
+    const d = new Date();
+    d.setDate(1);
+    d.setMonth(d.getMonth() - (5 - i));
+    const key = dayKey(d).substring(0, 7);
+    return {
+      label: d.toLocaleDateString('en-IN', { month: 'short' }),
+      revenue: invoices.filter(inv => (inv.date || '').substring(0, 7) === key).reduce((s2, inv) => s2 + (inv.paidAmount || 0), 0),
+      jobs: jobs.filter(j => (j.receivedDate || '').substring(0, 7) === key).length
+    };
+  });
+  const jobsThisWeek = weeklyRevenueData.reduce((s2, d) => s2 + d.jobs, 0);
+  const topCategory = [...categoryChartData].sort((x, y) => y.count - x.count)[0];
 
   // Low stock parts
   const lowStockParts = spareParts.filter(p => p.quantity <= p.minStockThreshold);
@@ -187,7 +194,7 @@ export const DashboardView: React.FC<{
           </div>
           <div className="mt-1 flex items-center text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold">
             <TrendingUp className="w-3 h-3 mr-0.5" />
-            <span>+14% this week</span>
+            <span>{jobsThisWeek} new in last 7 days</span>
           </div>
         </div>
 
@@ -453,8 +460,8 @@ export const DashboardView: React.FC<{
           </div>
 
           <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-xs text-slate-500">
-            <span>Primary specialty:</span>
-            <span className="font-bold text-purple-600 dark:text-purple-400">Apple Silicon & iPhone BGA</span>
+            <span>Most repaired:</span>
+            <span className="font-bold text-purple-600 dark:text-purple-400">{topCategory && topCategory.count > 0 ? topCategory.category : "No jobs yet"}</span>
           </div>
         </div>
       </div>
@@ -578,7 +585,7 @@ export const DashboardView: React.FC<{
                   {feedbacks.length} Verified Customer Ratings
                 </p>
                 <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-bold">
-                  NPS Score: +{npsScore} (Excellent)
+                  {feedbacks.length > 0 ? `NPS Score: ${npsScore > 0 ? '+' : ''}${npsScore}` : 'No ratings yet'}
                 </p>
               </div>
             </div>
