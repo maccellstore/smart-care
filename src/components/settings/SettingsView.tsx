@@ -32,6 +32,7 @@ import {
 } from 'lucide-react';
 import { AdminResetDataModal } from '../common/AdminResetDataModal';
 import { StaffAccountsPanel } from './StaffAccountsPanel';
+import { RecycleBinCard } from './RecycleBinCard';
 
 export const SettingsView: React.FC = () => {
   const { 
@@ -517,7 +518,7 @@ export const SettingsView: React.FC = () => {
                   </span>
                 </div>
                 <p className="text-xs text-rose-800/80 dark:text-rose-300 max-w-2xl leading-relaxed">
-                  Choose between a complete database wipe (0 jobs, 0 customers, 0 tickets, 0 invoices) for live store launch, or reload standard sample demonstration records.
+                  Deleting all data needs your login password. Anything deleted can be brought back from the recycle bin within 30 days.
                 </p>
               </div>
             </div>
@@ -557,39 +558,7 @@ export const SettingsView: React.FC = () => {
                 </button>
               </div>
 
-              {/* Card B: Restore Demo Data */}
-              <div className="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 flex flex-col justify-between space-y-4 shadow-xs">
-                <div className="space-y-2">
-                  <div className="flex items-center gap-2">
-                    <div className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                      <RotateCcw className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <h4 className="text-xs font-bold text-slate-900 dark:text-white">
-                        Restore Factory Demonstration Records
-                      </h4>
-                      <span className="text-[10px] text-slate-500 font-semibold">
-                        Testing & Training Dataset
-                      </span>
-                    </div>
-                  </div>
-                  <p className="text-[11px] text-slate-500 leading-relaxed">
-                    Re-populates 5 sample customer jobs (iPhone, MacBook, iPad, HP laptop), demo GST invoices, technician test records, and inventory racks.
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setResetModalMode('demo');
-                    setShowResetModal(true);
-                  }}
-                  className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-bold transition active:scale-95"
-                >
-                  <RotateCcw className="w-4 h-4" />
-                  <span>Restore Sample Demo Data</span>
-                </button>
-              </div>
+              <RecycleBinCard />
             </div>
           </div>
         </div>

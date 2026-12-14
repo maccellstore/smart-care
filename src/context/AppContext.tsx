@@ -523,7 +523,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       details,
       entityType
     };
-    setActivityLogs(prev => [newLog, ...prev.slice(0, 99)]);
+    setActivityLogs(prev => [newLog, ...prev]);
   };
 
   // Technician Management Actions
@@ -1217,7 +1217,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         appointments,
         feedbacks,
         callLogs,
-        adminSecurity
+        users,
+        activityLogs,
+        businessProfile
       };
       const jsonStr = JSON.stringify(backupData, null, 2);
       const blob = new Blob([jsonStr], { type: 'application/json' });

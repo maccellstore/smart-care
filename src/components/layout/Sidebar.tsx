@@ -238,20 +238,9 @@ export const Sidebar: React.FC<{ isOpen: boolean; onClose: () => void }> = ({ is
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
             <span>v2.6 Online</span>
           </div>
-          {currentRole === 'admin' ? (
-            <button
-              onClick={() => setShowResetModal(true)}
-              className="flex items-center gap-1.5 px-2 py-1 rounded-lg text-[10px] font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition"
-              title="Wipe all operational data or restore sample demo dataset"
-            >
-              <Trash2 className="w-3 h-3 text-rose-500" />
-              <span>Reset / Wipe</span>
-            </button>
-          ) : (
-            <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">
-              {currentRole} panel
-            </span>
-          )}
+          <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">
+            {currentRole} panel
+          </span>
         </div>
       </aside>
 
