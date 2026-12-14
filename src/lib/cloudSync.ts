@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { RealtimeChannel } from '@supabase/supabase-js';
-import { supabase } from './supabase';
+import { supabase, Scope } from './supabase';
 
 /**
  * Cloud-backed replacement for useState<T[]>.
@@ -9,7 +9,7 @@ import { supabase } from './supabase';
  */
 
 type Order = 'newest-first' | 'oldest-first';
-type Listener = (evt: { type: 'upsert' | 'delete'; id: string; data?: any; created_at?: string }) => void;
+type Listener = (evt: { type: 'upsert' | 'delete'; id: string; data?: any; created_at?: string; org_id?: string; branch_id?: string | null }) => void;
 
 let errorHandler: (msg: string) => void = (m) => console.error(m);
 export const setCloudErrorHandler = (fn: (msg: string) => void) => { errorHandler = fn; };
@@ -33,8 +33,8 @@ const ensureChannel = () => {
       if (!set) return;
       set.forEach((fn) =>
         payload.eventType === 'DELETE'
-          ? fn({ type: 'delete', id: row.id })
-          : fn({ type: 'upsert', id: row.id, data: row.data, created_at: row.created_at })
+          ? fn({ type: 'delete', id: row.id, org_id: row.org_id, branch_id: row.branch_id })
+          : fn({ type: 'upsert', id: row.id, data: row.data, created_at: row.created_at, org_id: row.org_id, branch_id: row.branch_id })
       );
     })
     .subscribe();
@@ -47,24 +47,34 @@ export const resetCloudChannel = async () => {
   }
 };
 
-const fetchAll = async (collection: string, order: Order) => {
+const fetchAll = async (collection: string, order: Order, scope: Scope) => {
   const out: any[] = [];
   const page = 1000;
   for (let from = 0; ; from += page) {
-    const { data, error } = await supabase
+    let q = supabase
       .from('records')
-      .select('id,data,created_at')
+      .select('id,data,created_at,branch_id')
       .eq('collection', collection)
+      .eq('org_id', scope.orgId);
+    if (scope.branchId) q = q.eq('branch_id', scope.branchId);
+    const { data, error } = await q
       .order('created_at', { ascending: order === 'oldest-first' })
       .range(from, from + page - 1);
     if (error) throw error;
     out.push(...(data || []));
     if (!data || data.length < page) break;
   }
-  return out.map((r) => r.data);
+  return out;
 };
 
-const writeDiff = async <T extends { id: string }>(collection: string, prev: T[], next: T[], order: Order) => {
+const writeDiff = async <T extends { id: string }>(
+  collection: string,
+  prev: T[],
+  next: T[],
+  order: Order,
+  scope: Scope,
+  branchOf: Map<string, string | null>
+) => {
   const prevMap = new Map(prev.map((x) => [x.id, x]));
   const nextIds = new Set(next.map((x) => x.id));
   const base = Date.now();
@@ -73,7 +83,9 @@ const writeDiff = async <T extends { id: string }>(collection: string, prev: T[]
     const old = prevMap.get(item.id);
     if (old === item) return;
     if (old && JSON.stringify(old) === JSON.stringify(item)) return;
-    const row: any = { collection, id: item.id, data: item };
+    const branch = (item as any).branchId || branchOf.get(item.id) || scope.writeBranchId;
+    branchOf.set(item.id, branch);
+    const row: any = { collection, id: item.id, data: item, org_id: scope.orgId, branch_id: branch };
     if (!old) {
       // keep the on-screen order for newly added items (also for bulk imports)
       const offset = order === 'newest-first' ? -idx : idx;
@@ -109,15 +121,21 @@ const writeDiff = async <T extends { id: string }>(collection: string, prev: T[]
 
 export function useCloudCollection<T extends { id: string }>(
   collection: string,
-  enabled: boolean,
+  scope: Scope | null,
   order: Order = 'newest-first'
 ) {
   const [items, setItemsState] = useState<T[]>([]);
   const [loaded, setLoaded] = useState(false);
   const ref = useRef<T[]>([]);
+  const scopeRef = useRef<Scope | null>(scope);
+  scopeRef.current = scope;
+  const branchOf = useRef(new Map<string, string | null>());
+  const enabled = !!scope;
+  const scopeKey = scope ? `${scope.orgId}:${scope.branchId || 'all'}` : '';
 
   useEffect(() => {
-    if (!enabled) {
+    branchOf.current = new Map();
+    if (!enabled || !scope) {
       ref.current = [];
       setItemsState([]);
       setLoaded(false);
@@ -127,7 +145,16 @@ export function useCloudCollection<T extends { id: string }>(
     ensureChannel();
 
     const listener: Listener = (evt) => {
+      const sc = scopeRef.current;
+      if (!sc || evt.org_id !== sc.orgId) return;
+      const inScope = !sc.branchId || evt.branch_id === sc.branchId;
       const cur = ref.current;
+      if (evt.type === 'upsert' && !inScope) {
+        // moved to another branch: drop it from this view
+        if (!cur.some((x) => x.id === evt.id)) return;
+        evt = { type: 'delete', id: evt.id };
+      }
+      if (evt.type === 'upsert') branchOf.current.set(evt.id, evt.branch_id ?? null);
       let next: T[];
       if (evt.type === 'delete') {
         next = cur.filter((x) => x.id !== evt.id);
@@ -142,11 +169,14 @@ export function useCloudCollection<T extends { id: string }>(
     if (!listeners.has(collection)) listeners.set(collection, new Set());
     listeners.get(collection)!.add(listener);
 
-    fetchAll(collection, order)
+    setLoaded(false);
+    fetchAll(collection, order, scope)
       .then((rows) => {
         if (cancelled) return;
-        ref.current = rows as T[];
-        setItemsState(rows as T[]);
+        rows.forEach((r: any) => branchOf.current.set(r.id, r.branch_id));
+        const list = rows.map((r: any) => r.data) as T[];
+        ref.current = list;
+        setItemsState(list);
         setLoaded(true);
       })
       .catch((e) => {
@@ -158,7 +188,8 @@ export function useCloudCollection<T extends { id: string }>(
       cancelled = true;
       listeners.get(collection)?.delete(listener);
     };
-  }, [collection, enabled, order]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [collection, scopeKey, order]);
 
   const setItems = useCallback(
     (update: T[] | ((prev: T[]) => T[])) => {
@@ -167,7 +198,8 @@ export function useCloudCollection<T extends { id: string }>(
       if (next === prev) return;
       ref.current = next;
       setItemsState(next);
-      void writeDiff(collection, prev, next, order);
+      const sc = scopeRef.current;
+      if (sc) void writeDiff(collection, prev, next, order, sc, branchOf.current);
     },
     [collection, order]
   );
@@ -176,17 +208,21 @@ export function useCloudCollection<T extends { id: string }>(
 }
 
 /** A single shared settings object (business profile etc.) stored in the `settings` table. */
-export function useCloudSetting<T>(key: string, fallback: T, enabled: boolean, canWrite: boolean) {
+export function useCloudSetting<T>(key: string, fallback: T, orgId: string | null, canWrite: boolean) {
   const [value, setValueState] = useState<T>(fallback);
   const ref = useRef<T>(fallback);
+  const enabled = !!orgId;
 
   useEffect(() => {
+    ref.current = fallback;
+    setValueState(fallback);
     if (!enabled) return;
     let cancelled = false;
     supabase
       .from('settings')
       .select('value')
       .eq('key', key)
+      .eq('org_id', orgId)
       .maybeSingle()
       .then(({ data }) => {
         if (cancelled || !data) return;
@@ -197,9 +233,9 @@ export function useCloudSetting<T>(key: string, fallback: T, enabled: boolean, c
         setValueState(merged);
       });
     const ch = supabase
-      .channel(`settings-${key}`)
+      .channel(`settings-${key}-${orgId}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'settings', filter: `key=eq.${key}` }, (p: any) => {
-        if (p.new?.value) {
+        if (p.new?.value && p.new?.org_id === orgId) {
           const merged = { ...(fallback as any), ...p.new.value } as T;
           ref.current = merged;
           setValueState(merged);
@@ -211,22 +247,22 @@ export function useCloudSetting<T>(key: string, fallback: T, enabled: boolean, c
       void supabase.removeChannel(ch);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, enabled]);
+  }, [key, orgId]);
 
   const setValue = useCallback(
     (update: T | ((prev: T) => T)) => {
       const next = typeof update === 'function' ? (update as (p: T) => T)(ref.current) : update;
       ref.current = next;
       setValueState(next);
-      if (!canWrite) return;
+      if (!canWrite || !orgId) return;
       supabase
         .from('settings')
-        .upsert({ key, value: next as any, updated_at: new Date().toISOString() })
+        .upsert({ org_id: orgId, key, value: next as any, updated_at: new Date().toISOString() }, { onConflict: 'org_id,key' })
         .then(({ error }) => {
           if (error) errorHandler(`Could not save settings: ${error.message}`);
         });
     },
-    [key, canWrite]
+    [key, canWrite, orgId]
   );
 
   return [value, setValue] as const;

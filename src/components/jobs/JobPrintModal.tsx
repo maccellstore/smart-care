@@ -8,7 +8,7 @@ export const JobPrintModal: React.FC<{
   job: Job | null;
   onClose: () => void;
 }> = ({ job, onClose }) => {
-  const { businessProfile } = useApp();
+  const { businessProfile, currentBranch } = useApp();
   if (!job) return null;
 
   const handlePrint = () => {
@@ -48,7 +48,7 @@ export const JobPrintModal: React.FC<{
                 iPhone, MacBook, Apple Watch, AirPods & Mobile Repair Service
               </p>
               <p className="text-[10px] text-slate-500">
-                {[businessProfile.address, businessProfile.phone && `Phone: ${businessProfile.phone}`, businessProfile.email && `Email: ${businessProfile.email}`].filter(Boolean).join(' | ')}
+                {[currentBranch?.address || businessProfile.address, (currentBranch?.phone || businessProfile.phone) && `Phone: ${currentBranch?.phone || businessProfile.phone}`, businessProfile.email && `Email: ${businessProfile.email}`].filter(Boolean).join(' | ')}
               </p>
               {businessProfile.gstin && (
                 <p className="text-[10px] text-slate-500 font-mono">

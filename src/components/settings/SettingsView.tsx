@@ -32,6 +32,7 @@ import {
 } from 'lucide-react';
 import { AdminResetDataModal } from '../common/AdminResetDataModal';
 import { StaffAccountsPanel } from './StaffAccountsPanel';
+import { BranchesPanel } from './BranchesPanel';
 import { RecycleBinCard } from './RecycleBinCard';
 
 export const SettingsView: React.FC = () => {
@@ -188,7 +189,7 @@ export const SettingsView: React.FC = () => {
           }`}
         >
           <Lock className="w-4 h-4" />
-          <span>Staff Accounts</span>
+          <span>Branches & Staff</span>
         </button>
 
         <button
@@ -351,6 +352,7 @@ export const SettingsView: React.FC = () => {
       {/* Tab 2: All User Panel Passwords & Role Access Control */}
       {activeSubTab === 'passwords' && (
         <div className="space-y-6">
+          <BranchesPanel />
           <StaffAccountsPanel />
 
           {/* Role Access Matrix */}

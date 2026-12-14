@@ -29,6 +29,7 @@ import {
 import { UserRole, AppNotification } from '../../types';
 import { AdminAuthModal } from '../common/AdminAuthModal';
 import { useAuth } from '../../context/AuthContext';
+import { BranchSwitcher } from './BranchSwitcher';
 
 export const Navbar: React.FC<{ 
   onOpenNewJob: () => void;
@@ -57,7 +58,7 @@ export const Navbar: React.FC<{
     adminSecurity
   } = useApp();
   const { profile, signOut } = useAuth();
-  const isRealAdmin = profile?.role === 'admin';
+  const isRealAdmin = profile?.role === 'admin' || !!profile?.is_super_admin;
 
   const t = useI18n(language);
   const [showNotifications, setShowNotifications] = useState(false);
@@ -294,6 +295,8 @@ export const Navbar: React.FC<{
               </div>
             )}
           </div>
+
+          <BranchSwitcher />
 
           {/* Role Switcher Pill */}
           <div className="relative">

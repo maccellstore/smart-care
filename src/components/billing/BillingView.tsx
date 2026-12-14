@@ -20,7 +20,7 @@ import {
 export const BillingView: React.FC<{
   onSelectJob?: (job: Job) => void;
 }> = () => {
-  const { invoices, jobs, createInvoice, recordInvoicePayment, language, searchQuery, addToast, businessProfile } = useApp();
+  const { invoices, jobs, createInvoice, recordInvoicePayment, language, searchQuery, addToast, businessProfile, currentBranch } = useApp();
   const t = useI18n(language);
 
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
@@ -305,7 +305,7 @@ export const BillingView: React.FC<{
                 iPhone, MacBook, Apple Watch, AirPods & Mobile Repair Service
               </p>
               <p className="text-[10px] text-slate-500">
-                {[businessProfile.address, businessProfile.phone && `Phone: ${businessProfile.phone}`, businessProfile.email && `Email: ${businessProfile.email}`].filter(Boolean).join(' | ')}
+                {[currentBranch?.address || businessProfile.address, (currentBranch?.phone || businessProfile.phone) && `Phone: ${currentBranch?.phone || businessProfile.phone}`, businessProfile.email && `Email: ${businessProfile.email}`].filter(Boolean).join(' | ')}
               </p>
               {businessProfile.gstin && (
                 <p className="text-[10px] text-slate-500 font-mono">

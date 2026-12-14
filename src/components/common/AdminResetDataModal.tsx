@@ -19,8 +19,9 @@ interface AdminResetDataModalProps {
  * cloud recycle bin (records_trash) so it can be restored.
  */
 export const AdminResetDataModal: React.FC<AdminResetDataModalProps> = ({ isOpen, onClose }) => {
-  const { adminResetAllData, exportDatabaseJSON, jobs, customers, invoices, appointments, spareParts, isRealAdmin } = useApp();
-  const { profile } = useAuth();
+  const { adminResetAllData, exportDatabaseJSON, jobs, customers, invoices, appointments, spareParts, isRealAdmin, currentBranch } = useApp();
+  const { profile, scope, orgs } = useAuth();
+  const where = scope?.branchId ? currentBranch?.name : `ALL branches of ${orgs.find((o) => o.id === scope?.orgId)?.name || 'this company'}`;
   const [password, setPassword] = useState('');
   const [typed, setTyped] = useState('');
   const [wipeInventory, setWipeInventory] = useState(false);
@@ -76,7 +77,7 @@ export const AdminResetDataModal: React.FC<AdminResetDataModalProps> = ({ isOpen
         ) : (
           <form onSubmit={run} className="p-6 space-y-4 text-xs">
             <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-200 space-y-1">
-              <p className="font-bold">This removes for ALL staff on ALL devices:</p>
+              <p className="font-bold">This removes data of <u>{where}</u> for all staff:</p>
               <p>{jobs.length} jobs · {customers.length} customers · {invoices.length} invoices · {appointments.length} appointments{wipeInventory ? ` · ${spareParts.length} stock items` : ''}</p>
               <p className="flex items-center gap-1 text-rose-700/80 dark:text-rose-300/80">
                 <Download className="w-3 h-3" /> A backup file downloads first, and deleted data stays in the recycle bin for recovery.

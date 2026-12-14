@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ArchiveRestore, Loader2, RefreshCw } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useApp } from '../../context/AppContext';
+import { useAuth } from '../../context/AuthContext';
 
 interface Row { collection: string; items: number; last_deleted: string }
 
@@ -14,6 +15,7 @@ const LABELS: Record<string, string> = {
 /** Shows what was deleted in the last 30 days and lets the admin bring it back. */
 export const RecycleBinCard: React.FC = () => {
   const { addToast, isRealAdmin } = useApp();
+  const { scope } = useAuth();
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [restoring, setRestoring] = useState(false);
@@ -21,7 +23,7 @@ export const RecycleBinCard: React.FC = () => {
 
   const load = async () => {
     setLoading(true);
-    const { data } = await supabase.rpc('trash_summary');
+    const { data } = await supabase.rpc('trash_summary', { p_org: scope?.orgId });
     setRows((data as Row[]) || []);
     setLoading(false);
   };
@@ -33,7 +35,7 @@ export const RecycleBinCard: React.FC = () => {
     const hours = Number(window) * 24;
     const since = new Date(Date.now() - hours * 3600 * 1000).toISOString();
     setRestoring(true);
-    const { data, error } = await supabase.rpc('restore_deleted', { p_since: since });
+    const { data, error } = await supabase.rpc('restore_deleted', { p_since: since, p_org: scope?.orgId });
     setRestoring(false);
     if (error) return addToast(`Restore failed: ${error.message}`, 'error');
     addToast(`${data || 0} deleted records restored.`, 'success');

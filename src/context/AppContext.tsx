@@ -146,9 +146,10 @@ interface AppContextType {
   adminResetAllData: (mode?: 'demo' | 'wipe', adminPassword?: string, options?: { wipeInventory?: boolean }) => boolean;
   businessProfile: BusinessProfile;
   updateBusinessProfile: (updates: Partial<BusinessProfile>) => void;
-  ensureStaffMember: (info: { email: string; name: string; phone?: string; role: UserRole }) => void;
+  ensureStaffMember: (info: { email: string; name: string; phone?: string; role: UserRole; branchId?: string | null }) => void;
   isRealAdmin: boolean;
   cloudReady: boolean;
+  currentBranch?: import('../lib/supabase').Branch;
 }
 
 export interface BusinessProfile {
@@ -196,9 +197,11 @@ const loadStorage = <T,>(key: string, fallback: T): T => {
 };
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { profile } = useAuth();
-  const signedIn = !!profile && ['admin', 'manager', 'technician', 'receptionist'].includes(profile.role);
-  const isRealAdmin = profile?.role === 'admin';
+  const { profile, scope, branches, isSuper, orgs } = useAuth();
+  const orgName = orgs.find(o => o.id === scope?.orgId)?.name || '';
+  const signedIn = !!profile && ['admin', 'manager', 'technician', 'receptionist'].includes(profile.role) && !!scope;
+  const isRealAdmin = isSuper || profile?.role === 'admin';
+  const currentBranch = branches.find(b => b.id === scope?.writeBranchId);
 
   // Theme init
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
@@ -238,8 +241,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [profile?.role]);
 
-  const [users, setUsers, usersLoaded] = useCloudCollection<User>('users', signedIn, 'oldest-first');
-  const [callLogs, setCallLogs] = useCloudCollection<CustomerCallLog>('call_logs', signedIn);
+  const [users, setUsers, usersLoaded] = useCloudCollection<User>('users', scope, 'oldest-first');
+  const [callLogs, setCallLogs] = useCloudCollection<CustomerCallLog>('call_logs', scope);
 
   const myStaffRecord = profile ? users.find(u => (u.email || '').toLowerCase() === profile.email.toLowerCase()) : undefined;
   const currentUser: User = myStaffRecord
@@ -299,16 +302,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // ---- Shared cloud data (same on every phone / computer) ----
-  const [jobs, setJobs, jobsLoaded] = useCloudCollection<Job>('jobs', signedIn);
-  const [customers, setCustomers] = useCloudCollection<Customer>('customers', signedIn);
-  const [spareParts, setSpareParts] = useCloudCollection<SparePart>('spare_parts', signedIn);
-  const [technicianLedger, setTechnicianLedger] = useCloudCollection<TechnicianSpareLedgerItem>('tech_ledger', signedIn);
-  const [invoices, setInvoices] = useCloudCollection<Invoice>('invoices', signedIn);
-  const [appointments, setAppointments] = useCloudCollection<Appointment>('appointments', signedIn);
-  const [feedbacks, setFeedbacks] = useCloudCollection<CustomerFeedback>('feedbacks', signedIn);
-  const [activityLogs, setActivityLogs] = useCloudCollection<ActivityLog>('activity_logs', signedIn);
-  const [googleSyncConfig, setGoogleSyncConfig] = useCloudSetting<GoogleSyncConfig>('google_sync', initialGoogleSyncConfig, signedIn, signedIn);
-  const [businessProfile, setBusinessProfile] = useCloudSetting<BusinessProfile>('business', DEFAULT_BUSINESS, signedIn, profile?.role === 'admin' || profile?.role === 'manager');
+  const [jobs, setJobs, jobsLoaded] = useCloudCollection<Job>('jobs', scope);
+  const [customers, setCustomers] = useCloudCollection<Customer>('customers', scope);
+  const [spareParts, setSpareParts] = useCloudCollection<SparePart>('spare_parts', scope);
+  const [technicianLedger, setTechnicianLedger] = useCloudCollection<TechnicianSpareLedgerItem>('tech_ledger', scope);
+  const [invoices, setInvoices] = useCloudCollection<Invoice>('invoices', scope);
+  const [appointments, setAppointments] = useCloudCollection<Appointment>('appointments', scope);
+  const [feedbacks, setFeedbacks] = useCloudCollection<CustomerFeedback>('feedbacks', scope);
+  const [activityLogs, setActivityLogs] = useCloudCollection<ActivityLog>('activity_logs', scope);
+  const [googleSyncConfig, setGoogleSyncConfig] = useCloudSetting<GoogleSyncConfig>('google_sync', initialGoogleSyncConfig, scope?.orgId ?? null, signedIn);
+  const [businessProfile, setBusinessProfile] = useCloudSetting<BusinessProfile>('business', { ...DEFAULT_BUSINESS, name: orgName === 'Maccell' ? 'Maccell Store' : orgName, address: orgName === 'Maccell' ? DEFAULT_BUSINESS.address : '' }, scope?.orgId ?? null, isRealAdmin || profile?.role === 'manager');
   const cloudReady = signedIn && jobsLoaded && usersLoaded;
 
   const updateBusinessProfile = (updates: Partial<BusinessProfile>) => {
@@ -316,11 +319,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // Make sure every signed-in staff member appears in the staff / technician directory
-  const ensureStaffMember = (info: { email: string; name: string; phone?: string; role: UserRole }) => {
+  const ensureStaffMember = (info: { email: string; name: string; phone?: string; role: UserRole; branchId?: string | null }) => {
     setUsers(prev => {
       const existing = prev.find(u => (u.email || '').toLowerCase() === info.email.toLowerCase());
       if (existing) {
-        return existing.role === info.role ? prev : prev.map(u => (u.id === existing.id ? { ...u, role: info.role, status: 'active' } : u));
+        const sameBranch = !info.branchId || (existing as any).branchId === info.branchId;
+        return existing.role === info.role && sameBranch ? prev : prev.map(u => (u.id === existing.id ? ({ ...u, role: info.role, status: 'active', ...(info.branchId ? { branchId: info.branchId } : {}) } as User) : u));
       }
       const member: User = {
         id: `usr-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -333,24 +337,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         totalRepairsCompleted: 0,
         rating: 5,
         commissionRate: info.role === 'technician' ? 40 : 0,
-        specialization: []
-      };
+        specialization: [],
+        ...(info.branchId ? { branchId: info.branchId } : {})
+      } as User;
       return [...prev, member];
     });
   };
 
   const ensuredRef = useRef(false);
+  useEffect(() => { ensuredRef.current = false; }, [scope?.orgId]);
   useEffect(() => {
     if (!cloudReady || !profile || ensuredRef.current) return;
+    if (profile.org_id !== scope?.orgId) return; // super admin browsing another company
     ensuredRef.current = true;
     ensureStaffMember({
       email: profile.email,
       name: profile.full_name || profile.email.split('@')[0],
       phone: profile.phone || '',
-      role: profile.role as UserRole
+      role: profile.role as UserRole,
+      branchId: profile.org_id === scope?.orgId ? profile.branch_id : undefined
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cloudReady, profile?.id]);
+  }, [cloudReady, profile?.id, scope?.orgId]);
 
   // Legacy shared role passwords are replaced by real per-person email logins.
   const [adminSecurity, setAdminSecurity] = useState<AdminSecurityConfig>({
@@ -612,7 +620,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Job Actions
   const createJob = (jobInput: Omit<Job, 'id' | 'jobNumber' | 'qrCodeData' | 'receivedDate' | 'statusHistory' | 'photos' | 'partsUsed'>) => {
     const year = new Date().getFullYear();
-    const prefix = `SC-${year}-`;
+    const prefix = `${currentBranch?.code || 'SC'}-${year}-`;
     const maxNum = jobs.reduce((m, j) => {
       if (!j.jobNumber?.startsWith(prefix)) return m;
       const n = parseInt(j.jobNumber.slice(prefix.length), 10);
@@ -1351,7 +1359,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         updateBusinessProfile,
         ensureStaffMember,
         isRealAdmin,
-        cloudReady
+        cloudReady,
+        currentBranch
       }}
     >
       {children}

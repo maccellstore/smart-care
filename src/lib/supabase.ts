@@ -19,4 +19,26 @@ export interface StaffProfile {
   phone: string | null;
   role: StaffRole;
   created_at: string;
+  org_id: string | null;
+  branch_id: string | null;
+  is_super_admin: boolean;
+}
+
+export interface Org { id: string; name: string }
+export interface Branch {
+  id: string;
+  org_id: string;
+  name: string;
+  code: string;
+  is_main: boolean;
+  address: string | null;
+  phone: string | null;
+}
+
+/** What the screen is currently showing: one company, and one branch or all branches (null). */
+export interface Scope {
+  orgId: string;
+  branchId: string | null;
+  /** branch used for new records when "All branches" is selected */
+  writeBranchId: string;
 }
