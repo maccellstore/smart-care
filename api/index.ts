@@ -40,6 +40,34 @@ const ai = new GoogleGenAI({
   },
 });
 
+
+// Try Google-Search-grounded answers first; the Gemini free tier may not allow grounding
+// (429 RESOURCE_EXHAUSTED), so fall back to plain AI answers instead of failing.
+const PRIMARY_MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
+const ATTEMPTS: { model: string; grounded: boolean }[] = [
+  { model: PRIMARY_MODEL, grounded: true },
+  { model: 'gemini-2.5-flash', grounded: true },
+  { model: PRIMARY_MODEL, grounded: false },
+  { model: 'gemini-2.5-flash', grounded: false },
+  { model: 'gemini-2.5-flash-lite', grounded: false },
+];
+async function generateWithFallback(prompt: string) {
+  let lastErr: any;
+  for (const a of ATTEMPTS) {
+    try {
+      return await ai.models.generateContent({
+        model: a.model,
+        contents: prompt,
+        config: a.grounded ? { tools: [{ googleSearch: {} }] } : undefined,
+      });
+    } catch (e: any) {
+      lastErr = e;
+      console.warn(`Gemini attempt failed (${a.model}, grounded=${a.grounded}): ${e?.status || ''} ${String(e?.message || e).slice(0, 160)}`);
+    }
+  }
+  throw lastErr;
+}
+
 export interface GroundingChunk {
   web?: {
     uri: string;
@@ -136,13 +164,7 @@ Provide a well-structured, clear, actionable markdown response with bold highlig
     let searchQueries: string[] = [];
 
     if (process.env.GEMINI_API_KEY) {
-      const response = await ai.models.generateContent({
-        model: 'gemini-3.8-flash',
-        contents: prompt,
-        config: {
-          tools: [{ googleSearch: {} }],
-        },
-      });
+      const response: any = await generateWithFallback(prompt);
 
       diagnosisText = response.text || '';
       const rawChunks = response.candidates?.[0]?.groundingMetadata?.groundingChunks;
@@ -248,13 +270,7 @@ Provide grounding web source links.`;
     let groundingChunks: GroundingChunk[] = [];
 
     if (process.env.GEMINI_API_KEY) {
-      const response = await ai.models.generateContent({
-        model: 'gemini-3.8-flash',
-        contents: prompt,
-        config: {
-          tools: [{ googleSearch: {} }],
-        },
-      });
+      const response: any = await generateWithFallback(prompt);
 
       recallSummary = response.text || '';
       const rawChunks = response.candidates?.[0]?.groundingMetadata?.groundingChunks;
@@ -268,7 +284,7 @@ Provide grounding web source links.`;
         `Search performed across manufacturer service databases for **${deviceModel}**.\n\n` +
         `- Official service programs periodically cover screen flex cables, battery degradation, and keyboard switches.\n` +
         `- Customers with eligible serial numbers may qualify for free authorized repairs or subsidized replacements.\n` +
-        `- SmartCare Service Center inspects all received devices against manufacturer databases prior to component level repair.`;
+        `- Our service center inspects all received devices against manufacturer databases prior to component level repair.`;
       groundingChunks = [
         {
           web: {
