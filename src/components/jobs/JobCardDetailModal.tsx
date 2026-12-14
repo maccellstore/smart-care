@@ -376,7 +376,7 @@ export const JobCardDetailModal: React.FC<{
                 </div>
 
                 <p className="text-[10px] text-slate-400">
-                  Scan with smartphone camera to view live status on SmartCare customer portal
+                  Scan with phone camera to see live repair status
                 </p>
 
                 <button
@@ -393,7 +393,7 @@ export const JobCardDetailModal: React.FC<{
                 <div>
                   <span className="font-bold block">Google Drive Sync:</span>
                   <span className="text-[10px] font-mono text-emerald-700 dark:text-emerald-400">
-                    /SmartCare/Jobs/{job.jobNumber}/
+                    /track?job={job.jobNumber}
                   </span>
                 </div>
               </div>
