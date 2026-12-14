@@ -30,7 +30,8 @@ export const Sidebar: React.FC<{ isOpen: boolean; onClose: () => void }> = ({ is
     jobs, 
     spareParts, 
     appointments, 
-    currentRole 
+    currentRole,
+    businessProfile
   } = useApp();
   const t = useI18n(language);
   const [showResetModal, setShowResetModal] = useState(false);
@@ -162,7 +163,7 @@ export const Sidebar: React.FC<{ isOpen: boolean; onClose: () => void }> = ({ is
           <div className="flex flex-col min-w-0">
             <div className="flex items-center gap-1.5">
               <span className="font-extrabold text-sm tracking-tight text-slate-900 dark:text-white truncate">
-                SmartCare
+                {businessProfile.name || 'SmartCare'}
               </span>
               <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold bg-blue-100 text-blue-800 dark:bg-blue-900/60 dark:text-blue-300">
                 PRO

@@ -29,7 +29,7 @@ export const translations: Record<Language, Record<string, string>> = {
     navFeedback: 'Customer Feedback & Reviews',
     navReports: 'Reports & Analytics',
     navGoogleSync: 'Google Sheets & Drive',
-    navSettings: 'Users & Roles',
+    navSettings: 'Settings & Staff',
     navCustomerPortal: 'Track My Device',
 
     // KPI Cards
@@ -154,7 +154,7 @@ export const translations: Record<Language, Record<string, string>> = {
     navFeedback: 'കസ്റ്റമർ റിവ്യൂ & ഫീഡ്ബാക്ക്',
     navReports: 'റിപ്പോർട്ടുകളും അനലിറ്റിക്സും',
     navGoogleSync: 'ഗൂഗിൾ ഷീറ്റ്സ് & ഡ്രൈവ്',
-    navSettings: 'യൂസേഴ്സും അനുമതികളും',
+    navSettings: 'സെറ്റിംഗ്സ് & സ്റ്റാഫ്',
     navCustomerPortal: 'ഡിവൈസ് ട്രാക്ക് ചെയ്യുക',
 
     // KPI Cards

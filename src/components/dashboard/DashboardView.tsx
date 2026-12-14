@@ -42,7 +42,8 @@ export const DashboardView: React.FC<{
     setActiveTab,
     restockSparePart,
     notifications,
-    setSelectedSearchNotification
+    setSelectedSearchNotification,
+    businessProfile
   } = useApp();
 
   const t = useI18n(language);
@@ -150,10 +151,10 @@ export const DashboardView: React.FC<{
               <span className="text-white/70 text-xs">• Live Sync Active</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-              {t('brandName')}
+              {businessProfile.name || t('brandName')}
             </h1>
             <p className="text-blue-100 text-xs sm:text-sm mt-1 max-w-xl">
-              Real-time multi-device repair tracking, technician spare reconciliation, GST invoicing & automated Google review pipelines.
+              Repair jobs, customers, billing and staff — synced live on every device.
             </p>
           </div>
 
