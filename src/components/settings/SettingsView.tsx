@@ -31,6 +31,7 @@ import {
   Smartphone
 } from 'lucide-react';
 import { AdminResetDataModal } from '../common/AdminResetDataModal';
+import { StaffAccountsPanel } from './StaffAccountsPanel';
 
 export const SettingsView: React.FC = () => {
   const { 
@@ -49,21 +50,29 @@ export const SettingsView: React.FC = () => {
     spareParts,
     invoices,
     callLogs,
-    currentRole
+    currentRole,
+    businessProfile,
+    updateBusinessProfile,
+    isRealAdmin
   } = useApp();
   const t = useI18n(language);
 
   const [activeSubTab, setActiveSubTab] = useState<'business' | 'passwords' | 'data' | 'preferences'>('business');
 
   // Business Profile States (with localStorage persistence)
-  const [centerName, setCenterName] = useState(() => localStorage.getItem('sc_biz_name') || 'SmartCare Service Center');
-  const [phone, setPhone] = useState(() => localStorage.getItem('sc_biz_phone') || '+91 98470 12345');
-  const [email, setEmail] = useState(() => localStorage.getItem('sc_biz_email') || 'support@smartcare.service');
-  const [address, setAddress] = useState(() => localStorage.getItem('sc_biz_address') || 'Fort Road, Kannur, Kerala - 670001');
-  const [gstin, setGstin] = useState(() => localStorage.getItem('sc_biz_gstin') || '32AABCS1429B1ZB');
-  const [defaultWarranty, setDefaultWarranty] = useState(() => Number(localStorage.getItem('sc_biz_warranty')) || 6);
-  const [laborHsn, setLaborHsn] = useState(() => localStorage.getItem('sc_biz_hsn') || '9987');
-  const [taxRate, setTaxRate] = useState(() => Number(localStorage.getItem('sc_biz_tax')) || 18);
+  const [centerName, setCenterName] = useState(businessProfile.name);
+  const [phone, setPhone] = useState(businessProfile.phone);
+  const [email, setEmail] = useState(businessProfile.email);
+  const [address, setAddress] = useState(businessProfile.address);
+  const [gstin, setGstin] = useState(businessProfile.gstin);
+  const [defaultWarranty, setDefaultWarranty] = useState(businessProfile.defaultWarrantyMonths);
+  const [laborHsn, setLaborHsn] = useState(businessProfile.laborHsn);
+  const [taxRate, setTaxRate] = useState(businessProfile.taxRate);
+  React.useEffect(() => {
+    setCenterName(businessProfile.name); setPhone(businessProfile.phone); setEmail(businessProfile.email);
+    setAddress(businessProfile.address); setGstin(businessProfile.gstin); setDefaultWarranty(businessProfile.defaultWarrantyMonths);
+    setLaborHsn(businessProfile.laborHsn); setTaxRate(businessProfile.taxRate);
+  }, [businessProfile]);
 
   // All User Panel Password States
   const [adminUsername, setAdminUsername] = useState(adminSecurity.username || 'admin');
@@ -87,14 +96,15 @@ export const SettingsView: React.FC = () => {
 
   const handleSaveBusiness = (e: React.FormEvent) => {
     e.preventDefault();
-    localStorage.setItem('sc_biz_name', centerName);
-    localStorage.setItem('sc_biz_phone', phone);
-    localStorage.setItem('sc_biz_email', email);
-    localStorage.setItem('sc_biz_address', address);
-    localStorage.setItem('sc_biz_gstin', gstin);
-    localStorage.setItem('sc_biz_warranty', String(defaultWarranty));
-    localStorage.setItem('sc_biz_hsn', laborHsn);
-    localStorage.setItem('sc_biz_tax', String(taxRate));
+    if (!isRealAdmin && currentRole !== 'manager') {
+      addToast('Only admin or manager can change the business profile.', 'error');
+      return;
+    }
+    updateBusinessProfile({
+      name: centerName.trim(), phone: phone.trim(), email: email.trim(), address: address.trim(),
+      gstin: gstin.trim().toUpperCase(), defaultWarrantyMonths: Number(defaultWarranty) || 0,
+      laborHsn: laborHsn.trim(), taxRate: Number(taxRate) || 0
+    });
     addToast('Service Center profile & GST parameters saved successfully!', 'success');
   };
 
@@ -143,7 +153,7 @@ export const SettingsView: React.FC = () => {
             {t('navSettings')}
           </h1>
           <p className="text-xs text-slate-500">
-            Business profile, staff panel passwords, data backup, live store wipe console & preferences
+            Business profile, staff logins, data backup & preferences
           </p>
         </div>
 
@@ -177,7 +187,7 @@ export const SettingsView: React.FC = () => {
           }`}
         >
           <Lock className="w-4 h-4" />
-          <span>All User Panel Passwords</span>
+          <span>Staff Accounts</span>
         </button>
 
         <button
@@ -233,11 +243,11 @@ export const SettingsView: React.FC = () => {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Official GSTIN (GST Tax Identification Number) *
+                  Official GSTIN (GST Tax Identification Number)
                 </label>
                 <input
                   type="text"
-                  required
+
                   value={gstin}
                   onChange={(e) => setGstin(e.target.value)}
                   className="w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs font-mono font-bold uppercase"
@@ -246,11 +256,11 @@ export const SettingsView: React.FC = () => {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Customer Care Hotline *
+                  Customer Care Hotline
                 </label>
                 <input
                   type="text"
-                  required
+
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   className="w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs font-mono"
@@ -259,11 +269,11 @@ export const SettingsView: React.FC = () => {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Official Support Email *
+                  Official Support Email
                 </label>
                 <input
                   type="email"
-                  required
+
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs"
@@ -272,11 +282,11 @@ export const SettingsView: React.FC = () => {
 
               <div className="sm:col-span-2">
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Physical Service Center Address *
+                  Physical Service Center Address
                 </label>
                 <input
                   type="text"
-                  required
+
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
                   className="w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs"
@@ -340,238 +350,7 @@ export const SettingsView: React.FC = () => {
       {/* Tab 2: All User Panel Passwords & Role Access Control */}
       {activeSubTab === 'passwords' && (
         <div className="space-y-6">
-          {/* Role Passwords Card */}
-          <div className="rounded-3xl border border-purple-200 dark:border-purple-900/60 bg-white dark:bg-slate-900 p-6 sm:p-8 shadow-xs space-y-6">
-            <div className="flex items-center justify-between pb-3 border-b border-purple-100 dark:border-purple-950">
-              <div>
-                <div className="flex items-center gap-2">
-                  <Lock className="w-4 h-4 text-purple-600" />
-                  <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-                    All User Panel Passwords & Role Security Lock
-                  </h2>
-                </div>
-                <p className="text-xs text-slate-500 mt-1">
-                  Set unique PINs and passwords for every staff panel. Each panel shows only authorized modules.
-                </p>
-              </div>
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300">
-                Staff Authentication
-              </span>
-            </div>
-
-            <form onSubmit={handleSaveSecurity} className="space-y-5">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {/* 1. Admin Master Panel */}
-                <div className="p-4 rounded-2xl border border-purple-200/80 dark:border-purple-900/60 bg-purple-50/30 dark:bg-purple-950/20 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <div className="p-1.5 rounded-lg bg-purple-600 text-white">
-                        <Shield className="w-3.5 h-3.5" />
-                      </div>
-                      <span className="text-xs font-bold text-slate-900 dark:text-white">1. Administrator Panel</span>
-                    </div>
-                    <span className="text-[10px] font-mono text-purple-600 font-bold">Full Access</span>
-                  </div>
-
-                  <div className="space-y-2">
-                    <div>
-                      <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 block mb-1">
-                        Admin Username
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={adminUsername}
-                        onChange={(e) => setAdminUsername(e.target.value)}
-                        className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 block mb-1">
-                        Admin Master Password *
-                      </label>
-                      <div className="relative">
-                        <input
-                          type={showAdminPass ? 'text' : 'password'}
-                          required
-                          value={adminPassword}
-                          onChange={(e) => setAdminPassword(e.target.value)}
-                          className="w-full pl-3 pr-8 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold font-mono"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowAdminPass(!showAdminPass)}
-                          className="absolute right-2.5 top-2 text-slate-400 hover:text-slate-600"
-                        >
-                          {showAdminPass ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* 2. Manager Panel */}
-                <div className="p-4 rounded-2xl border border-blue-200/80 dark:border-blue-900/60 bg-blue-50/30 dark:bg-blue-950/20 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <div className="p-1.5 rounded-lg bg-blue-600 text-white">
-                        <Briefcase className="w-3.5 h-3.5" />
-                      </div>
-                      <span className="text-xs font-bold text-slate-900 dark:text-white">2. Manager Workspace</span>
-                    </div>
-                    <span className="text-[10px] font-mono text-blue-600 font-bold">Oversight & Ops</span>
-                  </div>
-
-                  <div>
-                    <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 block mb-1">
-                      Manager Password *
-                    </label>
-                    <div className="relative">
-                      <input
-                        type={showManagerPass ? 'text' : 'password'}
-                        required
-                        value={managerPassword}
-                        onChange={(e) => setManagerPassword(e.target.value)}
-                        className="w-full pl-3 pr-8 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold font-mono"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowManagerPass(!showManagerPass)}
-                        className="absolute right-2.5 top-2 text-slate-400 hover:text-slate-600"
-                      >
-                        {showManagerPass ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                      </button>
-                    </div>
-                    <p className="text-[10px] text-slate-400 mt-1">Default PIN: manager123</p>
-                  </div>
-                </div>
-
-                {/* 3. Technician Panel */}
-                <div className="p-4 rounded-2xl border border-amber-200/80 dark:border-amber-900/60 bg-amber-50/30 dark:bg-amber-950/20 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <div className="p-1.5 rounded-lg bg-amber-600 text-white">
-                        <Wrench className="w-3.5 h-3.5" />
-                      </div>
-                      <span className="text-xs font-bold text-slate-900 dark:text-white">3. Technician Workbench</span>
-                    </div>
-                    <span className="text-[10px] font-mono text-amber-600 font-bold">Repairs & Spares</span>
-                  </div>
-
-                  <div>
-                    <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 block mb-1">
-                      Technician Password *
-                    </label>
-                    <div className="relative">
-                      <input
-                        type={showTechPass ? 'text' : 'password'}
-                        required
-                        value={technicianPassword}
-                        onChange={(e) => setTechnicianPassword(e.target.value)}
-                        className="w-full pl-3 pr-8 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold font-mono"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowTechPass(!showTechPass)}
-                        className="absolute right-2.5 top-2 text-slate-400 hover:text-slate-600"
-                      >
-                        {showTechPass ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                      </button>
-                    </div>
-                    <p className="text-[10px] text-slate-400 mt-1">Default PIN: tech123</p>
-                  </div>
-                </div>
-
-                {/* 4. Receptionist Panel */}
-                <div className="p-4 rounded-2xl border border-pink-200/80 dark:border-pink-900/60 bg-pink-50/30 dark:bg-pink-950/20 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <div className="p-1.5 rounded-lg bg-pink-600 text-white">
-                        <PhoneCall className="w-3.5 h-3.5" />
-                      </div>
-                      <span className="text-xs font-bold text-slate-900 dark:text-white">4. Front Desk / Reception</span>
-                    </div>
-                    <span className="text-[10px] font-mono text-pink-600 font-bold">Intake & Bills</span>
-                  </div>
-
-                  <div>
-                    <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 block mb-1">
-                      Receptionist Password *
-                    </label>
-                    <div className="relative">
-                      <input
-                        type={showReceptionPass ? 'text' : 'password'}
-                        required
-                        value={receptionistPassword}
-                        onChange={(e) => setReceptionistPassword(e.target.value)}
-                        className="w-full pl-3 pr-8 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold font-mono"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowReceptionPass(!showReceptionPass)}
-                        className="absolute right-2.5 top-2 text-slate-400 hover:text-slate-600"
-                      >
-                        {showReceptionPass ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                      </button>
-                    </div>
-                    <p className="text-[10px] text-slate-400 mt-1">Default PIN: reception123</p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Security Toggles */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-                <label className="flex items-start gap-3 p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 cursor-pointer hover:border-purple-300 transition">
-                  <input
-                    type="checkbox"
-                    checked={requireRoleSwitch}
-                    onChange={(e) => setRequireRoleSwitch(e.target.checked)}
-                    className="mt-0.5 rounded text-purple-600 focus:ring-purple-500"
-                  />
-                  <div>
-                    <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block">
-                      Require Password When Switching Any Staff Panel
-                    </span>
-                    <span className="text-[11px] text-slate-500 block leading-relaxed mt-0.5">
-                      Prompts for role credentials before unlocking Administrator, Manager, Technician, or Receptionist views.
-                    </span>
-                  </div>
-                </label>
-
-                <label className="flex items-start gap-3 p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 cursor-pointer hover:border-purple-300 transition">
-                  <input
-                    type="checkbox"
-                    checked={requireResetAuth}
-                    onChange={(e) => setRequireResetAuth(e.target.checked)}
-                    className="mt-0.5 rounded text-purple-600 focus:ring-purple-500"
-                  />
-                  <div>
-                    <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block">
-                      Require Password for Master Data Reset & Wipe
-                    </span>
-                    <span className="text-[11px] text-slate-500 block leading-relaxed mt-0.5">
-                      Prevents any operational data deletion or blank slate reset without verifying admin master password.
-                    </span>
-                  </div>
-                </label>
-              </div>
-
-              <div className="pt-2 flex items-center justify-between">
-                <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
-                  <KeyRound className="w-3.5 h-3.5 text-purple-500" />
-                  <span>Configured passwords apply instantly across all terminals.</span>
-                </div>
-
-                <button
-                  type="submit"
-                  className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold shadow-md shadow-purple-500/20 transition active:scale-95"
-                >
-                  <Check className="w-4 h-4" />
-                  <span>Update All Panel Passwords</span>
-                </button>
-              </div>
-            </form>
-          </div>
+          <StaffAccountsPanel />
 
           {/* Role Access Matrix */}
           <div className="rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-xs space-y-4">

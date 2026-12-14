@@ -41,7 +41,8 @@ export const JobCardDetailModal: React.FC<{
     addCustomerLog,
     language,
     users,
-    addToast
+    addToast,
+    businessProfile
   } = useApp();
   const t = useI18n(language);
 
@@ -88,7 +89,7 @@ export const JobCardDetailModal: React.FC<{
 
   const handleWhatsAppSend = () => {
     const cleanPhone = job.customerPhone.replace(/\D/g, '');
-    const text = `SmartCare Service Update for ${job.customerName}: Your ${job.deviceBrand} ${job.deviceModel} (Job #${job.jobNumber}) is currently ${job.status.replace('_', ' ').toUpperCase()}. Estimated balance: ₹${balance}. View live progress: ${job.qrCodeData}`;
+    const text = `${businessProfile.name} update for ${job.customerName}: Your ${job.deviceBrand} ${job.deviceModel} (Job #${job.jobNumber}) is currently ${job.status.replace('_', ' ').toUpperCase()}. Estimated balance: ₹${balance}. View live progress: ${job.qrCodeData}`;
     addCustomerLog(job.customerId, 'whatsapp', text);
     window.open(`https://wa.me/${cleanPhone}?text=${encodeURIComponent(text)}`, '_blank');
   };

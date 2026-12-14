@@ -1,4 +1,13 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
+import { useAuth } from './AuthContext';
+import { useCloudCollection, useCloudSetting, setCloudErrorHandler } from '../lib/cloudSync';
+import { supabase } from '../lib/supabase';
+
+const apiHeaders = async (): Promise<Record<string, string>> => {
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  return { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) };
+};
 import { 
   Job, 
   Customer, 
@@ -135,7 +144,36 @@ interface AppContextType {
   exportDatabaseJSON: () => void;
   importDatabaseJSON: (jsonString: string) => boolean;
   adminResetAllData: (mode?: 'demo' | 'wipe', adminPassword?: string, options?: { wipeInventory?: boolean }) => boolean;
+  businessProfile: BusinessProfile;
+  updateBusinessProfile: (updates: Partial<BusinessProfile>) => void;
+  ensureStaffMember: (info: { email: string; name: string; phone?: string; role: UserRole }) => void;
+  isRealAdmin: boolean;
+  cloudReady: boolean;
 }
+
+export interface BusinessProfile {
+  name: string;
+  phone: string;
+  email: string;
+  address: string;
+  gstin: string;
+  defaultWarrantyMonths: number;
+  laborHsn: string;
+  taxRate: number;
+  googleReviewUrl: string;
+}
+
+export const DEFAULT_BUSINESS: BusinessProfile = {
+  name: 'Maccell Store',
+  phone: '',
+  email: '',
+  address: 'Kannur, Kerala',
+  gstin: '',
+  defaultWarrantyMonths: 6,
+  laborHsn: '9987',
+  taxRate: 18,
+  googleReviewUrl: ''
+};
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
@@ -158,6 +196,10 @@ const loadStorage = <T,>(key: string, fallback: T): T => {
 };
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { profile } = useAuth();
+  const signedIn = !!profile && ['admin', 'manager', 'technician', 'receptionist'].includes(profile.role);
+  const isRealAdmin = profile?.role === 'admin';
+
   // Theme init
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
     const saved = localStorage.getItem('smartcare_theme');
@@ -188,22 +230,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // User Role
-  const [currentRole, setCurrentRoleState] = useState<UserRole>(() => {
-    const saved = localStorage.getItem('smartcare_role');
-    return (saved as UserRole) || 'admin';
-  });
-
-  const [users, setUsers] = useState<User[]>(() => loadStorage('sc_users', initialUsers));
+  // Role comes from the signed-in staff account. Only a real admin can preview other panels.
+  const [currentRole, setCurrentRoleState] = useState<UserRole>(() => (profile?.role as UserRole) || 'technician');
   useEffect(() => {
-    localStorage.setItem('sc_users', JSON.stringify(users));
-  }, [users]);
+    if (profile?.role && ['admin', 'manager', 'technician', 'receptionist'].includes(profile.role)) {
+      setCurrentRoleState(profile.role as UserRole);
+    }
+  }, [profile?.role]);
 
-  const [callLogs, setCallLogs] = useState<CustomerCallLog[]>(() => loadStorage('sc_call_logs', initialCallLogs));
-  useEffect(() => {
-    localStorage.setItem('sc_call_logs', JSON.stringify(callLogs));
-  }, [callLogs]);
+  const [users, setUsers, usersLoaded] = useCloudCollection<User>('users', signedIn, 'oldest-first');
+  const [callLogs, setCallLogs] = useCloudCollection<CustomerCallLog>('call_logs', signedIn);
 
-  const currentUser = users.find(u => u.role === currentRole) || users[0];
+  const myStaffRecord = profile ? users.find(u => (u.email || '').toLowerCase() === profile.email.toLowerCase()) : undefined;
+  const currentUser: User = myStaffRecord
+    ? { ...myStaffRecord, role: currentRole }
+    : {
+        id: profile ? `usr-${profile.id.slice(0, 8)}` : 'usr-me',
+        name: profile?.full_name || profile?.email?.split('@')[0] || 'Staff',
+        email: profile?.email || '',
+        phone: profile?.phone || '',
+        role: currentRole
+      };
 
   // Active navigation tab
   const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
@@ -211,8 +258,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [toasts, setToasts] = useState<Toast[]>([]);
 
   const setCurrentRole = (role: UserRole) => {
+    if (!isRealAdmin && role !== profile?.role) return; // staff cannot switch panels
     setCurrentRoleState(role);
-    localStorage.setItem('smartcare_role', role);
 
     // Auto-navigate to allowed panel for the new role
     if (role === 'customer') {
@@ -242,36 +289,80 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }, 4500);
   };
 
+  useEffect(() => {
+    setCloudErrorHandler((msg) => addToast(msg, 'error'));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const removeToast = (id: string) => {
     setToasts(prev => prev.filter(t => t.id !== id));
   };
 
-  const [jobs, setJobs] = useState<Job[]>(() => loadStorage('sc_jobs', initialJobs));
-  const [customers, setCustomers] = useState<Customer[]>(() => loadStorage('sc_customers', initialCustomers));
-  const [spareParts, setSpareParts] = useState<SparePart[]>(() => loadStorage('sc_spare_parts', initialSpareParts));
-  const [technicianLedger, setTechnicianLedger] = useState<TechnicianSpareLedgerItem[]>(() => loadStorage('sc_tech_ledger', initialTechnicianLedger));
-  const [invoices, setInvoices] = useState<Invoice[]>(() => loadStorage('sc_invoices', initialInvoices));
-  const [appointments, setAppointments] = useState<Appointment[]>(() => loadStorage('sc_appointments', initialAppointments));
-  const [feedbacks, setFeedbacks] = useState<CustomerFeedback[]>(() => loadStorage('sc_feedbacks', initialFeedbacks));
-  const [googleSyncConfig, setGoogleSyncConfig] = useState<GoogleSyncConfig>(() => loadStorage('sc_google_sync', initialGoogleSyncConfig));
-  const [activityLogs, setActivityLogs] = useState<ActivityLog[]>(() => loadStorage('sc_activity_logs', initialActivityLogs));
+  // ---- Shared cloud data (same on every phone / computer) ----
+  const [jobs, setJobs, jobsLoaded] = useCloudCollection<Job>('jobs', signedIn);
+  const [customers, setCustomers] = useCloudCollection<Customer>('customers', signedIn);
+  const [spareParts, setSpareParts] = useCloudCollection<SparePart>('spare_parts', signedIn);
+  const [technicianLedger, setTechnicianLedger] = useCloudCollection<TechnicianSpareLedgerItem>('tech_ledger', signedIn);
+  const [invoices, setInvoices] = useCloudCollection<Invoice>('invoices', signedIn);
+  const [appointments, setAppointments] = useCloudCollection<Appointment>('appointments', signedIn);
+  const [feedbacks, setFeedbacks] = useCloudCollection<CustomerFeedback>('feedbacks', signedIn);
+  const [activityLogs, setActivityLogs] = useCloudCollection<ActivityLog>('activity_logs', signedIn);
+  const [googleSyncConfig, setGoogleSyncConfig] = useCloudSetting<GoogleSyncConfig>('google_sync', initialGoogleSyncConfig, signedIn, signedIn);
+  const [businessProfile, setBusinessProfile] = useCloudSetting<BusinessProfile>('business', DEFAULT_BUSINESS, signedIn, profile?.role === 'admin' || profile?.role === 'manager');
+  const cloudReady = signedIn && jobsLoaded && usersLoaded;
 
-  const [adminSecurity, setAdminSecurity] = useState<AdminSecurityConfig>(() => 
-    loadStorage('sc_admin_security', {
-      username: 'admin',
-      passwordHash: 'admin123',
-      managerPassword: 'manager123',
-      technicianPassword: 'tech123',
-      receptionistPassword: 'reception123',
-      requirePasswordForRoleSwitch: true,
-      requirePasswordForDataReset: true,
-      lastUpdated: new Date().toISOString()
-    })
-  );
+  const updateBusinessProfile = (updates: Partial<BusinessProfile>) => {
+    setBusinessProfile(prev => ({ ...prev, ...updates }));
+  };
 
+  // Make sure every signed-in staff member appears in the staff / technician directory
+  const ensureStaffMember = (info: { email: string; name: string; phone?: string; role: UserRole }) => {
+    setUsers(prev => {
+      const existing = prev.find(u => (u.email || '').toLowerCase() === info.email.toLowerCase());
+      if (existing) {
+        return existing.role === info.role ? prev : prev.map(u => (u.id === existing.id ? { ...u, role: info.role, status: 'active' } : u));
+      }
+      const member: User = {
+        id: `usr-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        name: info.name,
+        email: info.email,
+        phone: info.phone || '',
+        role: info.role,
+        status: 'active',
+        joinedDate: new Date().toISOString().substring(0, 10),
+        totalRepairsCompleted: 0,
+        rating: 5,
+        commissionRate: info.role === 'technician' ? 40 : 0,
+        specialization: []
+      };
+      return [...prev, member];
+    });
+  };
+
+  const ensuredRef = useRef(false);
   useEffect(() => {
-    localStorage.setItem('sc_admin_security', JSON.stringify(adminSecurity));
-  }, [adminSecurity]);
+    if (!cloudReady || !profile || ensuredRef.current) return;
+    ensuredRef.current = true;
+    ensureStaffMember({
+      email: profile.email,
+      name: profile.full_name || profile.email.split('@')[0],
+      phone: profile.phone || '',
+      role: profile.role as UserRole
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cloudReady, profile?.id]);
+
+  // Legacy shared role passwords are replaced by real per-person email logins.
+  const [adminSecurity, setAdminSecurity] = useState<AdminSecurityConfig>({
+    username: profile?.email || 'admin',
+    passwordHash: '',
+    managerPassword: '',
+    technicianPassword: '',
+    receptionistPassword: '',
+    requirePasswordForRoleSwitch: false,
+    requirePasswordForDataReset: false,
+    lastUpdated: new Date().toISOString()
+  });
 
   const updateAdminSecurity = (updates: Partial<AdminSecurityConfig>) => {
     setAdminSecurity(prev => ({
@@ -282,28 +373,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     addToast('Security & login credentials updated successfully!', 'success');
   };
 
-  const verifyAdminPassword = (password: string) => {
-    return password === adminSecurity.passwordHash;
-  };
+  const verifyAdminPassword = (_password: string) => isRealAdmin;
 
-  const verifyRolePassword = (role: UserRole, password: string): boolean => {
-    if (role === 'admin') {
-      return password === (adminSecurity.passwordHash || 'admin123');
-    }
-    if (role === 'manager') {
-      return password === (adminSecurity.managerPassword || 'manager123');
-    }
-    if (role === 'technician') {
-      return password === (adminSecurity.technicianPassword || 'tech123');
-    }
-    if (role === 'receptionist') {
-      return password === (adminSecurity.receptionistPassword || 'reception123');
-    }
-    if (role === 'customer') {
-      return true;
-    }
-    return false;
-  };
+  const verifyRolePassword = (role: UserRole, _password: string): boolean => isRealAdmin || role === profile?.role;
 
   // Audio notification chime using Web Audio API
   const playNotificationSound = () => {
@@ -329,60 +401,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Real-time In-App Notifications for Customer Google Searches, Recalls & Job updates
   const [notifications, setNotifications] = useState<AppNotification[]>(() => {
-    return loadStorage('sc_notifications', [
-      {
-        id: 'notif-seed-1',
-        type: 'customer_google_search',
-        title: 'Customer Google Search: MacBook Pro M2 A2338',
-        message: 'Customer Priya Menon (+91 98470 55112) searched Google for: "MacBook Pro M2 battery not charging amber light blinking 3 times"',
-        customerName: 'Priya Menon',
-        customerPhone: '+91 98470 55112',
-        deviceModel: 'MacBook Pro 13 M2 (A2338)',
-        issue: 'Battery not charging, amber light blinking 3 times on MagSafe 3',
-        diagnosis: 'Google Search indicates potential SMC/PMIC communication fault or battery connector wear. Verified Apple Support advisory suggests SMC/DCP reset first; if issue persists, battery pack replacement or DC-in board swap is required.',
-        searchQueries: [
-          'MacBook Pro M2 A2338 battery not charging amber blinking',
-          'Apple MacBook M2 MagSafe blinking amber diagnostic codes'
-        ],
-        groundingChunks: [
-          {
-            web: {
-              title: 'If your Mac battery won\'t charge - Apple Support',
-              uri: 'https://support.apple.com/en-in/102605'
-            }
-          },
-          {
-            web: {
-              title: 'MacBook Pro MagSafe 3 Amber Blinking Troubleshooting - iFixit',
-              uri: 'https://www.ifixit.com/Troubleshooting/Mac/MacBook+Pro+Won%27t+Charge'
-            }
-          }
-        ],
-        timestamp: new Date(Date.now() - 15 * 60 * 1000).toISOString(),
-        read: false,
-        priority: 'high'
-      },
-      {
-        id: 'notif-seed-2',
-        type: 'recall_alert',
-        title: 'Manufacturer Recall Bulletin Alert: iPhone 12/12 Pro',
-        message: 'Google Search Alert: Apple No Sound Service Program bulletin active for iPhone 12 and iPhone 12 Pro receiver module.',
-        deviceModel: 'Apple iPhone 12 / 12 Pro',
-        issue: 'Receiver module component failure causing no sound during calls',
-        diagnosis: 'Apple has determined that a very small percentage of iPhone 12 and iPhone 12 Pro devices may experience sound issues due to a component that might fail on the receiver module. Devices manufactured between October 2020 and April 2021 are eligible for free service.',
-        groundingChunks: [
-          {
-            web: {
-              title: 'iPhone 12 and iPhone 12 Pro Service Program for No Sound Issues - Apple Support',
-              uri: 'https://support.apple.com/iphone-12-and-iphone-12-pro-service-program-for-no-sound-issues'
-            }
-          }
-        ],
-        timestamp: new Date(Date.now() - 45 * 60 * 1000).toISOString(),
-        read: false,
-        priority: 'normal'
-      }
-    ]);
+    return loadStorage<AppNotification[]>('sc_notifications', []);
   });
 
   const [selectedSearchNotification, setSelectedSearchNotification] = useState<AppNotification | null>(null);
@@ -397,7 +416,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     try {
       await fetch('/api/notifications/mark-read', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await apiHeaders(),
         body: JSON.stringify({ id })
       });
     } catch {
@@ -416,7 +435,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     try {
       const res = await fetch('/api/gemini/search-diagnosis', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await apiHeaders(),
         body: JSON.stringify(params)
       });
       const data = await res.json();
@@ -475,7 +494,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     try {
       const res = await fetch('/api/gemini/device-recalls', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await apiHeaders(),
         body: JSON.stringify({ deviceModel, brand })
       });
       const data = await res.json();
@@ -491,16 +510,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  // Sync to localStorage
-  useEffect(() => { localStorage.setItem('sc_jobs', JSON.stringify(jobs)); }, [jobs]);
-  useEffect(() => { localStorage.setItem('sc_customers', JSON.stringify(customers)); }, [customers]);
-  useEffect(() => { localStorage.setItem('sc_spare_parts', JSON.stringify(spareParts)); }, [spareParts]);
-  useEffect(() => { localStorage.setItem('sc_tech_ledger', JSON.stringify(technicianLedger)); }, [technicianLedger]);
-  useEffect(() => { localStorage.setItem('sc_invoices', JSON.stringify(invoices)); }, [invoices]);
-  useEffect(() => { localStorage.setItem('sc_appointments', JSON.stringify(appointments)); }, [appointments]);
-  useEffect(() => { localStorage.setItem('sc_feedbacks', JSON.stringify(feedbacks)); }, [feedbacks]);
-  useEffect(() => { localStorage.setItem('sc_google_sync', JSON.stringify(googleSyncConfig)); }, [googleSyncConfig]);
-  useEffect(() => { localStorage.setItem('sc_activity_logs', JSON.stringify(activityLogs)); }, [activityLogs]);
 
   const logActivity = (action: string, details: string, entityType: ActivityLog['entityType']) => {
     const now = new Date();
@@ -602,14 +611,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Job Actions
   const createJob = (jobInput: Omit<Job, 'id' | 'jobNumber' | 'qrCodeData' | 'receivedDate' | 'statusHistory' | 'photos' | 'partsUsed'>) => {
-    const nextNum = 100 + jobs.length + 1;
-    const jobNumber = `SC-2026-${nextNum}`;
+    const year = new Date().getFullYear();
+    const prefix = `SC-${year}-`;
+    const maxNum = jobs.reduce((m, j) => {
+      if (!j.jobNumber?.startsWith(prefix)) return m;
+      const n = parseInt(j.jobNumber.slice(prefix.length), 10);
+      return Number.isFinite(n) && n > m ? n : m;
+    }, 100);
+    const jobNumber = `${prefix}${maxNum + 1}`;
     const now = new Date();
     const timeStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
     
     const newJob: Job = {
       ...jobInput,
-      id: 'job-' + Date.now(),
+      id: 'job-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
       jobNumber,
       receivedDate: timeStr,
       photos: [],
@@ -622,7 +637,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           note: 'Job card created'
         }
       ],
-      qrCodeData: `https://smartcare.service/track/${jobNumber}`
+      qrCodeData: `${window.location.origin}/track?job=${encodeURIComponent(jobNumber)}`
     };
 
     setJobs(prev => [newJob, ...prev]);
@@ -1113,15 +1128,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const restoreFromGoogleBackup = () => {
-    // Reload default data
-    setJobs(initialJobs);
-    setCustomers(initialCustomers);
-    setSpareParts(initialSpareParts);
-    setTechnicianLedger(initialTechnicianLedger);
-    setInvoices(initialInvoices);
-    setAppointments(initialAppointments);
-    setFeedbacks(initialFeedbacks);
-    addToast('Database successfully restored from Google Sheets snapshot!', 'success');
+    addToast('All data is already saved live in the cloud. Use Settings → Data Backup to import a JSON backup.', 'info');
   };
 
   const resetAllData = () => {
@@ -1134,6 +1141,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     options?: { wipeInventory?: boolean }
   ): boolean => {
     const wipeInventory = options?.wipeInventory ?? true;
+    if (!isRealAdmin) {
+      addToast('Only the admin can reset shop data.', 'error');
+      return false;
+    }
 
     // Check authorization: if requirePasswordForDataReset is active, check password if provided
     if (adminSecurity.requirePasswordForDataReset) {
@@ -1145,14 +1156,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     if (mode === 'wipe') {
       // Mark system as wiped so that page reloads or restarts never resurrect demo data
-      localStorage.setItem('sc_is_wiped', 'true');
-      localStorage.setItem('sc_jobs', '[]');
-      localStorage.setItem('sc_customers', '[]');
-      localStorage.setItem('sc_invoices', '[]');
-      localStorage.setItem('sc_appointments', '[]');
-      localStorage.setItem('sc_feedbacks', '[]');
-      localStorage.setItem('sc_call_logs', '[]');
-      localStorage.setItem('sc_tech_ledger', '[]');
       localStorage.setItem('sc_notifications', '[]');
       
       setJobs([]);
@@ -1165,7 +1168,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setNotifications([]);
 
       if (wipeInventory) {
-        localStorage.setItem('sc_spare_parts', '[]');
         setSpareParts([]);
       }
 
@@ -1178,25 +1180,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         details: 'Admin performed complete system data wipe (0 jobs, 0 customers, 0 tickets, 0 invoices)',
         entityType: 'job'
       };
-      localStorage.setItem('sc_activity_logs', JSON.stringify([freshLog]));
       setActivityLogs([freshLog]);
 
       addToast('All operational records (jobs, tickets, invoices, appointments) successfully wiped clean to 0!', 'success');
       return true;
     } else {
       // Factory reset to default demo dataset
-      localStorage.removeItem('sc_is_wiped');
-      localStorage.setItem('sc_jobs', JSON.stringify(initialJobs));
-      localStorage.setItem('sc_customers', JSON.stringify(initialCustomers));
-      localStorage.setItem('sc_spare_parts', JSON.stringify(initialSpareParts));
-      localStorage.setItem('sc_tech_ledger', JSON.stringify(initialTechnicianLedger));
-      localStorage.setItem('sc_invoices', JSON.stringify(initialInvoices));
-      localStorage.setItem('sc_appointments', JSON.stringify(initialAppointments));
-      localStorage.setItem('sc_feedbacks', JSON.stringify(initialFeedbacks));
-      localStorage.setItem('sc_google_sync', JSON.stringify(initialGoogleSyncConfig));
-      localStorage.setItem('sc_activity_logs', JSON.stringify(initialActivityLogs));
-      localStorage.setItem('sc_users', JSON.stringify(initialUsers));
-      localStorage.setItem('sc_call_logs', JSON.stringify(initialCallLogs));
       
       setJobs(initialJobs);
       setCustomers(initialCustomers);
@@ -1207,7 +1196,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setFeedbacks(initialFeedbacks);
       setGoogleSyncConfig(initialGoogleSyncConfig);
       setActivityLogs(initialActivityLogs);
-      setUsers(initialUsers);
       setCallLogs(initialCallLogs);
 
       logActivity('Factory Reset', 'Admin restored database to default demo dataset', 'job');
@@ -1252,37 +1240,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const data = JSON.parse(jsonString);
       if (data.jobs && Array.isArray(data.jobs)) {
         setJobs(data.jobs);
-        localStorage.setItem('sc_jobs', JSON.stringify(data.jobs));
       }
       if (data.customers && Array.isArray(data.customers)) {
         setCustomers(data.customers);
-        localStorage.setItem('sc_customers', JSON.stringify(data.customers));
       }
       if (data.spareParts && Array.isArray(data.spareParts)) {
         setSpareParts(data.spareParts);
-        localStorage.setItem('sc_spare_parts', JSON.stringify(data.spareParts));
       }
       if (data.invoices && Array.isArray(data.invoices)) {
         setInvoices(data.invoices);
-        localStorage.setItem('sc_invoices', JSON.stringify(data.invoices));
       }
       if (data.appointments && Array.isArray(data.appointments)) {
         setAppointments(data.appointments);
-        localStorage.setItem('sc_appointments', JSON.stringify(data.appointments));
       }
       if (data.feedbacks && Array.isArray(data.feedbacks)) {
         setFeedbacks(data.feedbacks);
-        localStorage.setItem('sc_feedbacks', JSON.stringify(data.feedbacks));
       }
       if (data.technicianLedger && Array.isArray(data.technicianLedger)) {
         setTechnicianLedger(data.technicianLedger);
-        localStorage.setItem('sc_tech_ledger', JSON.stringify(data.technicianLedger));
       }
       if (data.callLogs && Array.isArray(data.callLogs)) {
         setCallLogs(data.callLogs);
-        localStorage.setItem('sc_call_logs', JSON.stringify(data.callLogs));
       }
-      localStorage.removeItem('sc_is_wiped');
       addToast('Store database restored successfully from JSON file!', 'success');
       return true;
     } catch (e) {
@@ -1365,7 +1344,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         verifyRolePassword,
         exportDatabaseJSON,
         importDatabaseJSON,
-        adminResetAllData
+        adminResetAllData,
+        businessProfile,
+        updateBusinessProfile,
+        ensureStaffMember,
+        isRealAdmin,
+        cloudReady
       }}
     >
       {children}

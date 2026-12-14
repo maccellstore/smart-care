@@ -2,11 +2,13 @@ import React from 'react';
 import { Job } from '../../types';
 import { BarcodeVisual, QRCodeVisual } from '../common/QRCodeBarcode';
 import { X, Printer } from 'lucide-react';
+import { useApp } from '../../context/AppContext';
 
 export const JobPrintModal: React.FC<{
   job: Job | null;
   onClose: () => void;
 }> = ({ job, onClose }) => {
+  const { businessProfile } = useApp();
   if (!job) return null;
 
   const handlePrint = () => {
@@ -40,20 +42,19 @@ export const JobPrintModal: React.FC<{
         <div className="flex justify-between items-start pb-4 border-b-2 border-slate-800">
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-2xl font-black tracking-tight text-blue-600">SmartCare</span>
-              <span className="text-xs font-bold uppercase tracking-widest text-slate-700 bg-slate-100 px-2 py-0.5 rounded">
-                Service Center
-              </span>
-            </div>
-            <p className="text-[11px] text-slate-600 mt-1">
-              Apple MacBook, iPhone, Windows Laptops & Multi-Brand Electronics Specialist
-            </p>
-            <p className="text-[10px] text-slate-500">
-              Fort Road, Kannur, Kerala - 670001 | Phone: +91 98470 12345 | Email: support@smartcare.service
-            </p>
-            <p className="text-[10px] text-slate-500 font-mono">
-              GSTIN: 32AABCS1429B1ZB • State Code: 32 (Kerala)
-            </p>
+              <span className="text-2xl font-black tracking-tight text-blue-600">{businessProfile.name}</span>
+              </div>
+              <p className="text-[11px] text-slate-600 mt-1">
+                iPhone, MacBook, Apple Watch, AirPods & Mobile Repair Service
+              </p>
+              <p className="text-[10px] text-slate-500">
+                {[businessProfile.address, businessProfile.phone && `Phone: ${businessProfile.phone}`, businessProfile.email && `Email: ${businessProfile.email}`].filter(Boolean).join(' | ')}
+              </p>
+              {businessProfile.gstin && (
+                <p className="text-[10px] text-slate-500 font-mono">
+                  GSTIN: {businessProfile.gstin} • State: Kerala (32)
+                </p>
+              )}
           </div>
 
           <div className="flex flex-col items-end">
@@ -147,7 +148,7 @@ export const JobPrintModal: React.FC<{
           <p className="font-bold text-slate-700 uppercase">Customer Terms & Service Agreement:</p>
           <ol className="list-decimal pl-4 space-y-0.5">
             <li>Customer must present this original job intake slip or registered phone OTP at time of delivery.</li>
-            <li>SmartCare is not liable for existing data loss. Customers are advised to maintain independent backups prior to service.</li>
+            <li>The service center is not liable for existing data loss. Customers are advised to maintain independent backups prior to service.</li>
             <li>Devices not collected within 45 days after ready notification will incur daily storage charges of ₹50/day.</li>
             <li>Replacement parts come with specified hardware warranty (3 to 12 months) covering manufacturing defects only. Liquid or physical damage is not covered under warranty.</li>
           </ol>

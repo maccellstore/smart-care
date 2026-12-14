@@ -36,7 +36,8 @@ export const JobList: React.FC<{
     searchQuery, 
     setSearchQuery,
     addCustomerLog,
-    addToast
+    addToast,
+    businessProfile
   } = useApp();
   const t = useI18n(language);
 
@@ -83,7 +84,7 @@ export const JobList: React.FC<{
 
   const handleSendWhatsApp = (job: Job) => {
     const cleanPhone = job.customerPhone.replace(/\D/g, '');
-    const message = customMsg || `Hello ${job.customerName}, this is SmartCare Service Center regarding your ${job.deviceBrand} ${job.deviceModel} (Job #${job.jobNumber}). Status is currently: ${job.status.toUpperCase().replace('_', ' ')}. Estimated balance due: ₹${(job.estimatedCost - job.advancePaid)}. Track live at: ${job.qrCodeData}`;
+    const message = customMsg || `Hello ${job.customerName}, this is ${businessProfile.name} regarding your ${job.deviceBrand} ${job.deviceModel} (Job #${job.jobNumber}). Status is currently: ${job.status.toUpperCase().replace('_', ' ')}. Estimated balance due: ₹${(job.estimatedCost - job.advancePaid)}. Track live at: ${job.qrCodeData}`;
     
     // Log in customer history
     addCustomerLog(job.customerId, 'whatsapp', message);
@@ -331,7 +332,7 @@ export const JobList: React.FC<{
                           <button
                             onClick={() => {
                               setShowWhatsAppModal(job);
-                              setCustomMsg(`Hello ${job.customerName}, SmartCare update: Your ${job.deviceBrand} ${job.deviceModel} (Job #${job.jobNumber}) is currently ${job.status.replace('_', ' ').toUpperCase()}. Expected delivery: ${job.dueDate}.`);
+                              setCustomMsg(`Hello ${job.customerName}, ${businessProfile.name} update: Your ${job.deviceBrand} ${job.deviceModel} (Job #${job.jobNumber}) is currently ${job.status.replace('_', ' ').toUpperCase()}. Expected delivery: ${job.dueDate}.`);
                             }}
                             className="p-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-300 hover:bg-emerald-100 transition"
                             title="Send WhatsApp Status Notification"

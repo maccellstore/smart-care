@@ -23,10 +23,12 @@ import {
   ChevronRight,
   ShieldAlert,
   Briefcase,
-  Lock
+  Lock,
+  LogOut
 } from 'lucide-react';
 import { UserRole, AppNotification } from '../../types';
 import { AdminAuthModal } from '../common/AdminAuthModal';
+import { useAuth } from '../../context/AuthContext';
 
 export const Navbar: React.FC<{ 
   onOpenNewJob: () => void;
@@ -54,6 +56,8 @@ export const Navbar: React.FC<{
     setSelectedSearchNotification,
     adminSecurity
   } = useApp();
+  const { profile, signOut } = useAuth();
+  const isRealAdmin = profile?.role === 'admin';
 
   const t = useI18n(language);
   const [showNotifications, setShowNotifications] = useState(false);
@@ -268,7 +272,7 @@ export const Navbar: React.FC<{
                       <AlertTriangle className="w-4 h-4 text-amber-500 mt-0.5 shrink-0" />
                       <div>
                         <p className="font-bold">{lowStockCount} items low in stock</p>
-                        <p className="text-[11px] text-amber-700 dark:text-amber-300">Reorder required for screens & batteries.</p>
+                        <p className="text-[11px] text-amber-700 dark:text-amber-300">Tap to see items that need reordering.</p>
                       </div>
                     </div>
                   )}
@@ -282,7 +286,7 @@ export const Navbar: React.FC<{
                       <AlertTriangle className="w-4 h-4 text-rose-500 mt-0.5 shrink-0" />
                       <div>
                         <p className="font-bold">{urgentJobsCount} Urgent Priority Work Order</p>
-                        <p className="text-[11px] text-rose-700 dark:text-rose-300">Liquid damage testing in progress on bench.</p>
+                        <p className="text-[11px] text-rose-700 dark:text-rose-300">Tap to open urgent jobs.</p>
                       </div>
                     </div>
                   )}
@@ -309,12 +313,19 @@ export const Navbar: React.FC<{
             {showRoleMenu && (
               <div className="absolute right-0 mt-2 w-64 rounded-2xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-800 p-2 z-50">
                 <div className="p-2 border-b border-slate-100 dark:border-slate-800">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                    Switch Active Role (Demo)
-                  </span>
+                  <div className="text-xs font-bold text-slate-900 dark:text-white truncate">{currentUser.name}</div>
+                  <div className="text-[11px] text-slate-500 truncate">{profile?.email}</div>
+                  <button
+                    onClick={() => { setShowRoleMenu(false); signOut(); }}
+                    className="mt-2 w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 text-xs font-bold hover:bg-rose-100"
+                  >
+                    <LogOut className="w-3.5 h-3.5" /> Sign out
+                  </button>
                 </div>
+                {isRealAdmin && (
                 <div className="mt-1 space-y-1">
-                  {roleOptions.map((opt) => (
+                  <div className="px-2 pt-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Preview panel as</div>
+                  {roleOptions.filter((opt) => opt.role !== 'customer').map((opt) => (
                     <button
                       key={opt.role}
                       onClick={() => {
@@ -323,11 +334,6 @@ export const Navbar: React.FC<{
 
                         if (opt.role === 'customer') {
                           setCurrentRole('customer');
-                          return;
-                        }
-
-                        if (adminSecurity.requirePasswordForRoleSwitch) {
-                          setTargetRoleToAuth(opt.role);
                           return;
                         }
 
@@ -343,7 +349,7 @@ export const Navbar: React.FC<{
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between">
                           <span className="font-bold">{opt.label}</span>
-                          {opt.role !== 'customer' && adminSecurity.requirePasswordForRoleSwitch && (
+                          {false && (
                             <Lock className="w-3 h-3 text-slate-400" />
                           )}
                         </div>
@@ -352,6 +358,7 @@ export const Navbar: React.FC<{
                     </button>
                   ))}
                 </div>
+                )}
               </div>
             )}
           </div>

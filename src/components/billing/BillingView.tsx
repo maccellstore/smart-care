@@ -20,7 +20,7 @@ import {
 export const BillingView: React.FC<{
   onSelectJob?: (job: Job) => void;
 }> = () => {
-  const { invoices, jobs, createInvoice, recordInvoicePayment, language, searchQuery, addToast } = useApp();
+  const { invoices, jobs, createInvoice, recordInvoicePayment, language, searchQuery, addToast, businessProfile } = useApp();
   const t = useI18n(language);
 
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
@@ -90,7 +90,7 @@ export const BillingView: React.FC<{
       customerId: job.customerId,
       customerName: job.customerName,
       customerPhone: job.customerPhone,
-      customerAddress: 'Fort Road, Kannur, Kerala - 670001',
+      customerAddress: '',
       dueDate: new Date(Date.now() + 7 * 86400000).toISOString().substring(0, 10),
       items,
       subTotal,
@@ -299,20 +299,19 @@ export const BillingView: React.FC<{
             <div className="flex justify-between items-start pb-4 border-b-2 border-slate-800">
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="text-2xl font-black tracking-tight text-blue-600">SmartCare</span>
-                  <span className="text-xs font-bold uppercase tracking-widest text-slate-700 bg-slate-100 px-2 py-0.5 rounded">
-                    Service Center
-                  </span>
-                </div>
-                <p className="text-[11px] text-slate-600 mt-1">
-                  Apple Authorized Standard Electronic Services & Multi-Device Diagnostic Lab
-                </p>
-                <p className="text-[10px] text-slate-500">
-                  Fort Road, Kannur, Kerala - 670001 | Phone: +91 98470 12345
-                </p>
+                  <span className="text-2xl font-black tracking-tight text-blue-600">{businessProfile.name}</span>
+              </div>
+              <p className="text-[11px] text-slate-600 mt-1">
+                iPhone, MacBook, Apple Watch, AirPods & Mobile Repair Service
+              </p>
+              <p className="text-[10px] text-slate-500">
+                {[businessProfile.address, businessProfile.phone && `Phone: ${businessProfile.phone}`, businessProfile.email && `Email: ${businessProfile.email}`].filter(Boolean).join(' | ')}
+              </p>
+              {businessProfile.gstin && (
                 <p className="text-[10px] text-slate-500 font-mono">
-                  GSTIN: 32AABCS1429B1ZB • State: Kerala (32)
+                  GSTIN: {businessProfile.gstin} • State: Kerala (32)
                 </p>
+              )}
               </div>
 
               <div className="flex flex-col items-end">
@@ -409,7 +408,7 @@ export const BillingView: React.FC<{
                 <p>This is a computer generated tax invoice. Replaced electronic components carry a limited warranty as per company service terms.</p>
               </div>
               <div className="text-center pt-8 border-t border-slate-300">
-                <span className="font-semibold text-slate-700">For SmartCare Service Center</span>
+                <span className="font-semibold text-slate-700">For {businessProfile.name}</span>
               </div>
             </div>
           </div>
