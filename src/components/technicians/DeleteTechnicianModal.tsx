@@ -1,4 +1,5 @@
 import React from 'react';
+import { Avatar } from '../common/PhotoKit';
 import { User, Job, TechnicianSpareLedgerItem } from '../../types';
 import { AlertTriangle, X, Trash2, ShieldAlert, ArrowRight } from 'lucide-react';
 
@@ -59,11 +60,7 @@ export const DeleteTechnicianModal: React.FC<DeleteTechnicianModalProps> = ({
         <div className="p-6 space-y-4 text-xs">
           {/* Technician Profile Card preview */}
           <div className="flex items-center gap-3 p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50">
-            <img
-              src={technician.avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80'}
-              alt={technician.name}
-              className="w-12 h-12 rounded-xl object-cover border border-slate-200 dark:border-slate-700"
-            />
+            <Avatar name={technician.name} src={technician.avatar} className="w-12 h-12 rounded-xl  border border-slate-200 dark:border-slate-700 shrink-0" />
             <div className="overflow-hidden">
               <h4 className="font-bold text-slate-900 dark:text-white text-sm truncate">
                 {technician.name}

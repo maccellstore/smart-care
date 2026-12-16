@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Avatar } from '../common/PhotoKit';
 import { useApp } from '../../context/AppContext';
 import { useI18n } from '../../i18n/translations';
 import { TechnicianSpareLedgerItem, User, Job } from '../../types';
@@ -366,11 +367,7 @@ export const TechnicianSparesView: React.FC = () => {
                           className="flex items-center gap-3 cursor-pointer group"
                         >
                           <div className="relative">
-                            <img
-                              src={tech.avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80'}
-                              alt={tech.name}
-                              className="w-13 h-13 rounded-2xl object-cover border border-slate-200 dark:border-slate-700 shadow-xs group-hover:ring-2 group-hover:ring-blue-500 transition"
-                            />
+                            <Avatar name={tech.name} src={tech.avatar} className="w-13 h-13 rounded-2xl  border border-slate-200 dark:border-slate-700 shadow-xs group-hover:ring-2 group-hover:ring-blue-500 transition shrink-0" />
                             <span
                               className={`absolute -bottom-1 -right-1 w-3.5 h-3.5 rounded-full border-2 border-white dark:border-slate-900 ${statusDot}`}
                               title={`Status: ${tech.status || 'active'}`}
@@ -545,11 +542,7 @@ export const TechnicianSparesView: React.FC = () => {
                               onClick={() => setSelectedDetailTech(tech)}
                               className="flex items-center gap-3 cursor-pointer group"
                             >
-                              <img
-                                src={tech.avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80'}
-                                alt={tech.name}
-                                className="w-9 h-9 rounded-xl object-cover border border-slate-200 dark:border-slate-700"
-                              />
+                              <Avatar name={tech.name} src={tech.avatar} className="w-9 h-9 rounded-xl  border border-slate-200 dark:border-slate-700 shrink-0" />
                               <div>
                                 <div className="font-bold text-slate-900 dark:text-slate-100 group-hover:text-blue-600 transition">
                                   {tech.name}

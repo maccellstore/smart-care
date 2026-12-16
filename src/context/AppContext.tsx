@@ -800,13 +800,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const addJobPhoto = (jobId: string, photoUrl: string, type: 'before' | 'after' | 'internal', caption: string) => {
+    const now = new Date();
+    const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
     const newPhoto = {
-      id: 'p-' + Date.now(),
+      id: 'p-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
       url: photoUrl,
       type,
-      caption,
-      driveFileId: `DRIVE_SYNC_${jobId}_${Date.now()}`,
-      uploadedAt: new Date().toISOString().replace('T', ' ').substring(0, 16)
+      caption: caption ? `${caption} — ${currentUser.name}` : `By ${currentUser.name}`,
+      uploadedAt: local.toISOString().replace('T', ' ').substring(0, 16)
     };
 
     setJobs(prev => prev.map(job => {
@@ -815,7 +816,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       return job;
     }));
-    logActivity('Photo Uploaded', `Added ${type} photo for Job ${jobId} (Google Drive synced)`, 'job');
+    logActivity('Photo Uploaded', `Added ${type} photo for Job ${jobId}`, 'job');
     addToast('Photo synced with Google Drive attachments', 'success');
   };
 

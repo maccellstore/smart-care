@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { PhotoCapture, StoredImage } from '../common/PhotoKit';
 import { buildStatusMessage, openWhatsApp } from '../../lib/whatsapp';
 import { CategorySelect, BrandInput } from '../common/CatalogInputs';
 import { useApp } from '../../context/AppContext';
@@ -41,6 +42,7 @@ export const NewJobModal: React.FC<{
     performGoogleSearchDiagnosis,
     addToast,
     addCustomBrand,
+    addJobPhoto,
     businessProfile,
     currentBranch
   } = useApp();
@@ -56,6 +58,8 @@ export const NewJobModal: React.FC<{
   const [category, setCategory] = useState<ServiceCategory>('mobile');
   const [deviceBrand, setDeviceBrand] = useState('');
   const [sendWhatsApp, setSendWhatsApp] = useState(true);
+  const [intakePhotos, setIntakePhotos] = useState<string[]>([]);
+  const [intakeFolder] = useState(() => `${Date.now()}`);
   const [deviceModel, setDeviceModel] = useState(initialData?.deviceModel || '');
   const [serialOrImei, setSerialOrImei] = useState('');
   const [passcodePattern, setPasscodePattern] = useState('');
@@ -178,6 +182,10 @@ export const NewJobModal: React.FC<{
       assignedTechnicianId,
       assignedTechnicianName: assignedTech?.name
     });
+
+    if (created) {
+      intakePhotos.forEach((ref) => addJobPhoto(created.id, ref, 'before', physicalCondition.trim() || 'Intake condition'));
+    }
 
     if (sendWhatsApp && customerPhone.replace(/\D/g, '').length >= 10 && created) {
       openWhatsApp(customerPhone, buildStatusMessage(created, businessProfile.name, currentBranch?.phone || businessProfile.phone));
@@ -430,6 +438,35 @@ export const NewJobModal: React.FC<{
                 placeholder="Inspect glass, bezels, screws and water indicator tape"
                 className="w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-purple-500"
               />
+            </div>
+
+            {/* Device condition photos at intake */}
+            <div className="sm:col-span-2 p-3 rounded-2xl border border-dashed border-blue-300 dark:border-blue-800 bg-blue-50/40 dark:bg-blue-950/20 space-y-2">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Device condition photos {intakePhotos.length > 0 && `(${intakePhotos.length})`}
+                </span>
+                <PhotoCapture folder={`jobs/intake-${intakeFolder}`} compact onUploaded={(refs) => setIntakePhotos((p) => [...p, ...refs])} />
+              </div>
+              {intakePhotos.length > 0 ? (
+                <div className="flex gap-2 overflow-x-auto pb-1">
+                  {intakePhotos.map((ref) => (
+                    <div key={ref} className="relative shrink-0">
+                      <StoredImage src={ref} className="w-20 h-20 rounded-xl object-cover" />
+                      <button
+                        type="button"
+                        onClick={() => setIntakePhotos((p) => p.filter((r) => r !== ref))}
+                        className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-600 text-white text-[11px] font-bold"
+                        title="Remove"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-[11px] text-slate-500">Take photos of the front, back, sides and any damage before accepting the device.</p>
+              )}
             </div>
           </div>
 

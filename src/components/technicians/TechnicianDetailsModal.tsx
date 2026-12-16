@@ -1,4 +1,5 @@
 import React from 'react';
+import { Avatar } from '../common/PhotoKit';
 import { User, Job, TechnicianSpareLedgerItem } from '../../types';
 import { 
   X, 
@@ -99,11 +100,7 @@ export const TechnicianDetailsModal: React.FC<TechnicianDetailsModalProps> = ({
 
           <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
             <div className="relative">
-              <img
-                src={technician.avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80'}
-                alt={technician.name}
-                className="w-20 h-20 rounded-2xl object-cover border-2 border-white/20 shadow-md"
-              />
+              <Avatar name={technician.name} src={technician.avatar} className="w-20 h-20 rounded-2xl  border-2 border-white/20 shadow-md shrink-0" />
               <span 
                 className={`absolute -bottom-1 -right-1 w-5 h-5 rounded-full border-2 border-slate-900 flex items-center justify-center ${statusConfig[currentStatus].color}`}
                 title={statusConfig[currentStatus].label}
