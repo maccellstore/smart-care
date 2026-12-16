@@ -352,20 +352,25 @@ Customer comment: ${text || '(no comment)'}
 
 Return only the reply text.`;
 
-  for (const model of [PRIMARY_MODEL, 'gemini-2.5-flash', 'gemini-2.5-flash-lite']) {
+  const errors: string[] = [];
+  const withTimeout = <T,>(p: Promise<T>, ms: number) =>
+    Promise.race([p, new Promise<T>((_, rej) => setTimeout(() => rej(new Error(`timeout ${ms}ms`)), ms))]);
+  for (const model of Array.from(new Set(['gemini-2.5-flash', 'gemini-2.5-flash-lite', PRIMARY_MODEL]))) {
     try {
-      const out = await ai.models.generateContent({ model, contents: prompt });
+      const out = await withTimeout(ai.models.generateContent({ model, contents: prompt }), 12000);
       const reply = (out.text || '').trim().replace(/^["']|["']$/g, '');
       if (reply) return res.json({ reply, model });
+      errors.push(`${model}: empty`);
     } catch (e: any) {
-      console.warn(`review-reply failed on ${model}: ${String(e?.message || e).slice(0, 160)}`);
+      errors.push(`${model}: ${e?.status || ''} ${String(e?.message || e).slice(0, 140)}`);
+      console.error(`review-reply failed on ${model}: ${String(e?.message || e).slice(0, 160)}`);
     }
   }
   // Offline fallback so the button always gives something editable
   const reply = r >= 4
     ? `Thank you so much, ${first}! We're really happy your ${deviceModel || 'device'} is working well again. നന്ദി! See you again anytime. — ${shop} team`
     : `Sorry, ${first}, that we didn't meet your expectations. Please call us${shopPhone ? ` on ${shopPhone}` : ''} so we can look into it and make it right. — ${shop} team`;
-  res.json({ reply, model: 'fallback' });
+  res.json({ reply, model: 'fallback', errors });
 });
 
 app.post('/api/notifications/mark-read', (req: Request, res: Response) => {
