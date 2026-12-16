@@ -27,6 +27,19 @@ export const trackingLink = (job: Pick<Job, 'jobNumber' | 'customerPhone'>) => {
   return `${window.location.origin}/track?job=${encodeURIComponent(job.jobNumber)}&p=${last4}`;
 };
 
+/** Link that opens the tracking page straight at the review box. */
+export const reviewLink = (job: Pick<Job, 'jobNumber' | 'customerPhone'>) => `${trackingLink(job)}&review=1`;
+
+export const buildReviewRequest = (job: Pick<Job, 'jobNumber' | 'customerPhone' | 'customerName' | 'deviceBrand' | 'deviceModel'>, shopName: string) =>
+  [
+    `Hello ${job.customerName} 👋`,
+    `Thank you for choosing *${shopName}* for your ${job.deviceBrand} ${job.deviceModel}.`,
+    ``,
+    `How was our service? It takes 10 seconds ⭐⭐⭐⭐⭐`,
+    `ഞങ്ങളുടെ സർവീസ് എങ്ങനെ ഉണ്ടായിരുന്നു? ഒന്ന് റേറ്റ് ചെയ്യാമോ? 🙏`,
+    reviewLink(job),
+  ].join('\n');
+
 export const buildStatusMessage = (job: Job, shopName: string, shopPhone?: string) => {
   const s = statusText(job.status);
   const balance = Math.max(0, (job.estimatedCost || 0) - (job.advancePaid || 0));
@@ -40,7 +53,11 @@ export const buildStatusMessage = (job: Job, shopName: string, shopPhone?: strin
     `      (${s.ml})`,
   ];
   if (balance > 0 && job.status !== 'delivered' && job.status !== 'cancelled') lines.push(`💰 Balance: ₹${balance}`);
-  lines.push(``, `Track live / ലൈവ് ആയി സ്റ്റാറ്റസ് അറിയാം:`, trackingLink(job));
+  if (job.status === 'delivered' || job.status === 'ready') {
+    lines.push(``, `⭐ Rate our service / ഞങ്ങളുടെ സർവീസ് റേറ്റ് ചെയ്യാം:`, reviewLink(job));
+  } else {
+    lines.push(``, `Track live / ലൈവ് ആയി സ്റ്റാറ്റസ് അറിയാം:`, trackingLink(job));
+  }
   if (shopPhone) lines.push(``, `📞 ${shopPhone}`);
   return lines.join('\n');
 };

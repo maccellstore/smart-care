@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Search, Wrench, Loader2, CheckCircle2, Circle } from 'lucide-react';
+import { Search, Wrench, Loader2, CheckCircle2, Circle, Star, ExternalLink, MessageCircle } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 
 const STEPS: { key: string; label: string; ml: string }[] = [
@@ -25,7 +25,90 @@ interface Tracked {
   shopPhone?: string;
   shopAddress?: string;
   branchName?: string;
+  googleReviewUrl?: string | null;
+  feedback?: { rating: number; comment?: string; date?: string; reply?: string | null; repliedAt?: string | null } | null;
 }
+
+const LABELS = ['', 'Very bad · വളരെ മോശം', 'Bad · മോശം', 'Okay · കുഴപ്പമില്ല', 'Good · നല്ലത്', 'Excellent · അടിപൊളി'];
+
+const ReviewBox: React.FC<{ result: Tracked; jobNumber: string; last4: string; onDone: () => void }> = ({ result, jobNumber, last4, onDone }) => {
+  const fb = result.feedback;
+  const [editing, setEditing] = useState(!fb);
+  const [rating, setRating] = useState(fb?.rating || 0);
+  const [hover, setHover] = useState(0);
+  const [comment, setComment] = useState(fb?.comment || '');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const [googleUrl, setGoogleUrl] = useState<string | null>(null);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!rating) return setErr('Please tap the stars · സ്റ്റാർ തിരഞ്ഞെടുക്കുക');
+    setBusy(true);
+    setErr('');
+    const { data, error } = await supabase.rpc('submit_feedback', { p_job_number: jobNumber, p_phone_last4: last4, p_rating: rating, p_comment: comment });
+    setBusy(false);
+    const d = data as any;
+    if (error || !d?.ok) {
+      setErr(d?.error === 'not_finished' ? 'You can review once your repair is ready.' : d?.error === 'already_replied' ? 'The shop has already replied to your review.' : 'Could not send. Please try again.');
+      return;
+    }
+    setGoogleUrl(d.googleReviewUrl || null);
+    setEditing(false);
+    onDone();
+  };
+
+  const googleBtn = (url: string) => (
+    <a href={url} target="_blank" rel="noreferrer" onClick={() => void supabase.rpc('mark_google_review_click', { p_job_number: jobNumber, p_phone_last4: last4 })}
+      className="mt-3 w-full py-3 rounded-xl bg-white border-2 border-blue-600 text-blue-700 text-sm font-bold flex items-center justify-center gap-2">
+      <Star className="w-4 h-4 fill-amber-400 text-amber-400" /> Also review us on Google <ExternalLink className="w-3.5 h-3.5" />
+    </a>
+  );
+
+  if (!editing && fb) {
+    return (
+      <div className="mt-5 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <p className="text-xs font-bold text-slate-500 mb-1">Your review · നിങ്ങളുടെ അഭിപ്രായം</p>
+        <div className="flex gap-0.5">{[1, 2, 3, 4, 5].map((n) => <Star key={n} className={`w-5 h-5 ${n <= fb.rating ? 'fill-amber-400 text-amber-400' : 'text-slate-200'}`} />)}</div>
+        {fb.comment && <p className="mt-2 text-sm text-slate-700">"{fb.comment}"</p>}
+        {fb.reply ? (
+          <div className="mt-3 p-3 rounded-xl bg-blue-50 border border-blue-100">
+            <p className="text-[11px] font-bold text-blue-700 flex items-center gap-1"><MessageCircle className="w-3.5 h-3.5" /> Reply from {result.shopName || 'the shop'}</p>
+            <p className="mt-1 text-sm text-slate-800 whitespace-pre-line">{fb.reply}</p>
+          </div>
+        ) : (
+          <>
+            <p className="mt-3 text-xs text-emerald-600 font-semibold">Thank you! നന്ദി 🙏</p>
+            <button onClick={() => setEditing(true)} className="mt-1 text-xs text-blue-600 font-semibold">Edit review</button>
+          </>
+        )}
+        {(googleUrl || (fb.rating >= 4 && result.googleReviewUrl)) && googleBtn((googleUrl || result.googleReviewUrl)!)}
+      </div>
+    );
+  }
+
+  return (
+    <form id="review" onSubmit={submit} className="mt-5 bg-white rounded-2xl border-2 border-amber-300 p-5 shadow-sm">
+      <p className="text-sm font-black text-slate-900">How was our service?</p>
+      <p className="text-xs text-slate-500">ഞങ്ങളുടെ സർവീസ് എങ്ങനെ ഉണ്ടായിരുന്നു?</p>
+      <div className="flex justify-center gap-1.5 my-3" onMouseLeave={() => setHover(0)}>
+        {[1, 2, 3, 4, 5].map((n) => (
+          <button type="button" key={n} onClick={() => setRating(n)} onMouseEnter={() => setHover(n)} aria-label={`${n} stars`}>
+            <Star className={`w-9 h-9 transition ${n <= (hover || rating) ? 'fill-amber-400 text-amber-400' : 'text-slate-300'}`} />
+          </button>
+        ))}
+      </div>
+      {(hover || rating) > 0 && <p className="text-center text-xs font-semibold text-amber-700 -mt-1 mb-2">{LABELS[hover || rating]}</p>}
+      <textarea value={comment} onChange={(e) => setComment(e.target.value)} maxLength={1000} rows={3}
+        placeholder="Tell us more (optional) · കൂടുതൽ എഴുതാം"
+        className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:ring-2 focus:ring-amber-400" />
+      <button disabled={busy} className="mt-3 w-full py-3 rounded-xl bg-amber-500 text-white text-sm font-bold flex items-center justify-center gap-2">
+        {busy && <Loader2 className="w-4 h-4 animate-spin" />} Submit review
+      </button>
+      {err && <p className="mt-2 text-xs text-red-600">{err}</p>}
+    </form>
+  );
+};
 
 export const PublicTrackView: React.FC = () => {
   const params = new URLSearchParams(window.location.search);
@@ -43,7 +126,10 @@ export const PublicTrackView: React.FC = () => {
     const { data, error } = await supabase.rpc('track_job', { p_job_number: jobNumber, p_phone_last4: last4.trim() });
     setBusy(false);
     if (error || !data) setNotFound(true);
-    else setResult(data as Tracked);
+    else {
+      setResult(data as Tracked);
+      if (params.get('review')) setTimeout(() => document.getElementById('review')?.scrollIntoView({ behavior: 'smooth' }), 300);
+    }
   };
 
   React.useEffect(() => {
@@ -120,6 +206,10 @@ export const PublicTrackView: React.FC = () => {
               <p className="mt-4 text-xs text-slate-500">Expected: {result.dueDate}</p>
             )}
           </div>
+        )}
+
+        {result && (result.status === 'ready' || result.status === 'delivered') && (
+          <ReviewBox key={JSON.stringify(result.feedback || null)} result={result} jobNumber={result.jobNumber} last4={last4} onDone={() => void search()} />
         )}
       </div>
     </div>

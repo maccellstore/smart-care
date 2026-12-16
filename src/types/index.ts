@@ -304,6 +304,19 @@ export interface CustomerFeedback {
   googleReviewClicked: boolean;
   adminNotes?: string;
   resolved: boolean;
+  customerPhone?: string;
+  source?: 'customer_link' | 'staff';
+  reply?: string;
+  repliedAt?: string;
+  repliedBy?: string;
+  replyByAI?: boolean;
+  aiDraft?: string;
+}
+
+export interface ReviewSettings {
+  /** off = staff replies by hand; positive = AI auto-replies to 4-5★ and drafts the rest; all = AI replies to every review */
+  autoReply: 'off' | 'positive' | 'all';
+  tone: string;
 }
 
 export interface GoogleSyncConfig {

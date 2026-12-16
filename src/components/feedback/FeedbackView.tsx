@@ -1,424 +1,306 @@
-import React, { useState } from 'react';
-import { useApp } from '../../context/AppContext';
-import { useI18n } from '../../i18n/translations';
-import confetti from 'canvas-confetti';
-import { 
-  Star, 
-  Search, 
-  Plus, 
-  ExternalLink, 
-  MessageSquare, 
-  Sparkles, 
-  CheckCircle2, 
-  AlertCircle, 
-  Share2, 
-  Copy, 
-  ChevronRight,
-  ShieldCheck,
-  Send
+import React, { useMemo, useState } from 'react';
+import {
+  Star, Sparkles, MessageSquare, Send, Loader2, Bot, Settings2, CheckCircle2, AlertCircle, ExternalLink, Copy, Megaphone, Pencil, X,
 } from 'lucide-react';
+import { useApp } from '../../context/AppContext';
+import { openWhatsApp, buildReviewRequest, reviewLink } from '../../lib/whatsapp';
+import type { CustomerFeedback, Job } from '../../types';
 
-export const FeedbackView: React.FC = () => {
-  const { feedbacks, submitCustomerFeedback, jobs, language, addToast } = useApp();
-  const t = useI18n(language);
+const Stars: React.FC<{ n: number; size?: string }> = ({ n, size = 'w-4 h-4' }) => (
+  <span className="inline-flex gap-0.5">
+    {[1, 2, 3, 4, 5].map((i) => <Star key={i} className={`${size} ${i <= n ? 'fill-amber-400 text-amber-400' : 'text-slate-200 dark:text-slate-700'}`} />)}
+  </span>
+);
 
-  const [filterRating, setFilterRating] = useState<number | 'all'>('all');
-  const [showSimulatorModal, setShowSimulatorModal] = useState(false);
+const fmt = (d?: string) => {
+  if (!d) return '';
+  const dt = new Date(d.length === 10 ? d + 'T00:00:00' : d);
+  return isNaN(dt.getTime()) ? d : dt.toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+};
 
-  // Simulator states
-  const [simJobId, setSimJobId] = useState(jobs[0]?.id || '');
-  const [simRating, setSimRating] = useState(5);
-  const [simComment, setSimComment] = useState('Excellent service! Fixed my MacBook screen within 24 hours. Highly recommended.');
-  const [simHoverRating, setSimHoverRating] = useState(0);
-  const [hasSubmitted, setHasSubmitted] = useState(false);
+const ReviewCard: React.FC<{ fb: CustomerFeedback; job?: Job }> = ({ fb, job }) => {
+  const { generateReviewReply, replyToFeedback, resolveFeedback, businessProfile, addToast, currentRole } = useApp();
+  const [editing, setEditing] = useState(!fb.reply);
+  const [text, setText] = useState(fb.reply || fb.aiDraft || '');
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState(fb.adminNotes || '');
+  const canReply = currentRole !== 'technician';
+  const phone = fb.customerPhone || job?.customerPhone || '';
+  const low = fb.rating <= 3;
 
-  // NPS & CSAT
-  const total = feedbacks.length || 1;
-  const avg = (feedbacks.reduce((sum, f) => sum + f.rating, 0) / total).toFixed(1);
-  const fiveStars = feedbacks.filter(f => f.rating === 5).length;
-  const fourStars = feedbacks.filter(f => f.rating === 4).length;
-  const lowStars = feedbacks.filter(f => f.rating <= 3).length;
-  const googleRedirected = feedbacks.filter(f => f.routedToGoogle).length;
-  const nps = Math.round(((fiveStars - lowStars) / total) * 100);
+  React.useEffect(() => { if (!fb.reply && fb.aiDraft && !text) setText(fb.aiDraft); }, [fb.aiDraft]); // eslint-disable-line
 
-  const filtered = feedbacks.filter(f => {
-    if (filterRating !== 'all' && f.rating !== filterRating) return false;
-    return true;
-  });
-
-  const handleSimulateSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const job = jobs.find(j => j.id === simJobId);
-    if (!job) return;
-
-    const isHigh = simRating >= 4;
-
-    submitCustomerFeedback({
-      jobId: job.id,
-      jobNumber: job.jobNumber,
-      customerId: job.customerId,
-      customerName: job.customerName,
-      deviceModel: `${job.deviceBrand} ${job.deviceModel}`,
-      rating: simRating,
-      comment: simComment
-    });
-
-    if (isHigh) {
-      confetti({
-        particleCount: 80,
-        spread: 70,
-        origin: { y: 0.6 }
-      });
+  const ai = async () => {
+    setBusy(true);
+    try {
+      setText(await generateReviewReply(fb));
+    } catch {
+      addToast('AI could not write a reply right now — try again', 'error');
     }
-
-    setHasSubmitted(true);
+    setBusy(false);
   };
 
-  const copyGoogleReviewLink = () => {
-    navigator.clipboard.writeText('https://g.page/r/SmartCareServiceCenter/review');
-    addToast('Google Business Review URL copied to clipboard!', 'success');
+  const save = () => { replyToFeedback(fb.id, text, false); setEditing(false); };
+
+  const sendWhatsApp = () => {
+    const link = job ? reviewLink(job) : '';
+    openWhatsApp(phone, `${fb.reply || text}${link ? `\n\n${link}` : ''}`);
   };
 
   return (
-    <div className="space-y-6 pb-12">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className={`p-4 rounded-2xl border bg-white dark:bg-slate-900 ${low && !fb.resolved ? 'border-rose-200 dark:border-rose-900' : 'border-slate-200 dark:border-slate-800'}`}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2 flex-wrap">
+            <Stars n={fb.rating} />
+            <span className="text-sm font-bold text-slate-900 dark:text-white">{fb.customerName || 'Customer'}</span>
+            {fb.source !== 'customer_link' && <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">entered by staff</span>}
+          </div>
+          <p className="text-[11px] text-slate-500">{fb.jobNumber} · {fb.deviceModel} · {fmt(fb.date)}</p>
+        </div>
+        <div className="flex flex-col items-end gap-1 shrink-0">
+          {fb.reply ? (
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40">Replied{fb.replyByAI ? ' · AI' : ''}</span>
+          ) : (
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 dark:bg-amber-950/40">Needs reply</span>
+          )}
+          {fb.googleReviewClicked && <span className="text-[10px] font-bold text-blue-600">Opened Google review</span>}
+        </div>
+      </div>
+
+      <p className="mt-2 text-sm text-slate-700 dark:text-slate-200 whitespace-pre-line">{fb.comment ? `"${fb.comment}"` : <span className="italic text-slate-400">No comment, stars only</span>}</p>
+
+      {!editing && fb.reply ? (
+        <div className="mt-3 p-3 rounded-xl bg-blue-50 dark:bg-blue-950/30 border border-blue-100 dark:border-blue-900">
+          <div className="flex items-center justify-between">
+            <p className="text-[11px] font-bold text-blue-700 dark:text-blue-300 flex items-center gap-1">
+              {fb.replyByAI ? <Bot className="w-3.5 h-3.5" /> : <MessageSquare className="w-3.5 h-3.5" />} Your reply · {fb.repliedBy} · {fmt(fb.repliedAt)}
+            </p>
+            {canReply && <button onClick={() => { setText(fb.reply || ''); setEditing(true); }} className="text-[11px] text-blue-600 font-semibold flex items-center gap-0.5"><Pencil className="w-3 h-3" /> Edit</button>}
+          </div>
+          <p className="mt-1 text-sm text-slate-800 dark:text-slate-100 whitespace-pre-line">{fb.reply}</p>
+          {phone && <button onClick={sendWhatsApp} className="mt-2 text-[11px] font-bold text-emerald-700 flex items-center gap-1"><Send className="w-3 h-3" /> Send this reply on WhatsApp</button>}
+        </div>
+      ) : canReply ? (
+        <div className="mt-3 space-y-2">
+          {fb.aiDraft && !fb.reply && text === fb.aiDraft && (
+            <p className="text-[11px] text-purple-600 font-semibold flex items-center gap-1"><Bot className="w-3.5 h-3.5" /> AI draft ready — check it and press Save reply</p>
+          )}
+          <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} placeholder="Write a reply to the customer…"
+            className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm focus:outline-none focus:border-blue-500" />
+          <div className="flex flex-wrap gap-2">
+            <button onClick={ai} disabled={busy} className="px-3 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white text-xs font-bold flex items-center gap-1.5">
+              {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />} {text ? 'Rewrite with AI' : 'Write reply with AI'}
+            </button>
+            <button onClick={save} disabled={!text.trim()} className="px-3 py-2 rounded-xl bg-blue-600 disabled:opacity-40 text-white text-xs font-bold flex items-center gap-1.5">
+              <CheckCircle2 className="w-3.5 h-3.5" /> Save reply
+            </button>
+            {phone && text.trim() && (
+              <button onClick={() => { save(); openWhatsApp(phone, `${text}${job ? `\n\n${reviewLink(job)}` : ''}`); }} className="px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold flex items-center gap-1.5">
+                <Send className="w-3.5 h-3.5" /> Save & WhatsApp
+              </button>
+            )}
+            {fb.reply && <button onClick={() => setEditing(false)} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs"><X className="w-3.5 h-3.5" /></button>}
+          </div>
+        </div>
+      ) : null}
+
+      {low && canReply && (
+        <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+          {fb.resolved ? (
+            <p className="text-[11px] text-emerald-600 font-semibold">✓ Issue resolved{fb.adminNotes ? ` — ${fb.adminNotes}` : ''}</p>
+          ) : (
+            <div className="flex gap-2">
+              <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Internal note: what we did (called customer, re-fixed…)"
+                className="flex-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-1.5 text-xs" />
+              <button onClick={() => resolveFeedback(fb.id, note)} className="px-3 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-[11px] font-bold">Mark solved</button>
+            </div>
+          )}
+          {phone && !fb.resolved && <a href={`tel:${phone}`} className="mt-2 inline-block text-[11px] font-bold text-rose-600">📞 Call {fb.customerName?.split(' ')[0]} — {phone}</a>}
+        </div>
+      )}
+    </div>
+  );
+};
+
+export const FeedbackView: React.FC = () => {
+  const { feedbacks, jobs, businessProfile, updateBusinessProfile, reviewSettings, updateReviewSettings, currentRole, addToast } = useApp();
+  const [tab, setTab] = useState<'needs' | 'all' | 'low' | 'ask'>('needs');
+  const [showSetup, setShowSetup] = useState(false);
+  const [gUrl, setGUrl] = useState(businessProfile.googleReviewUrl || '');
+  const [tone, setTone] = useState(reviewSettings.tone || '');
+  const [asked, setAsked] = useState<Set<string>>(new Set());
+  const isBoss = currentRole === 'admin' || currentRole === 'manager';
+
+  const sorted = useMemo(() => [...feedbacks].sort((a, b) => (b.date || '').localeCompare(a.date || '')), [feedbacks]);
+  const jobById = useMemo(() => new Map(jobs.map((j) => [j.id, j])), [jobs]);
+  const reviewedJobIds = new Set(feedbacks.map((f) => f.jobId));
+  const askList = jobs
+    .filter((j) => (j.status === 'delivered' || j.status === 'ready') && !reviewedJobIds.has(j.id) && (j.customerPhone || '').replace(/\D/g, '').length >= 10)
+    .slice(0, 40);
+
+  const n = feedbacks.length;
+  const avg = n ? feedbacks.reduce((s, f) => s + f.rating, 0) / n : 0;
+  const five = feedbacks.filter((f) => f.rating === 5).length;
+  const needs = feedbacks.filter((f) => !f.reply);
+  const lowOpen = feedbacks.filter((f) => f.rating <= 3 && !f.resolved).length;
+  const gClicks = feedbacks.filter((f) => f.googleReviewClicked).length;
+  const dist = [5, 4, 3, 2, 1].map((s) => ({ s, c: feedbacks.filter((f) => f.rating === s).length }));
+
+  const list = tab === 'needs' ? sorted.filter((f) => !f.reply) : tab === 'low' ? sorted.filter((f) => f.rating <= 3) : sorted;
+
+  const saveSetup = () => {
+    const url = gUrl.trim();
+    if (url && !/^https?:\/\//.test(url)) return addToast('Google link must start with https://', 'error');
+    updateBusinessProfile({ googleReviewUrl: url });
+    updateReviewSettings({ tone: tone.trim() });
+    addToast('Review settings saved', 'success');
+    setShowSetup(false);
+  };
+
+  return (
+    <div className="space-y-5 pb-12">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white">
-            {t('navFeedback')}
-          </h1>
-          <p className="text-xs text-slate-500">
-            Intelligent Google Review routing funnel, customer satisfaction scoring & reputation management
+          <h1 className="text-xl font-black text-slate-900 dark:text-white flex items-center gap-2"><Star className="w-6 h-6 fill-amber-400 text-amber-400" /> Customer Reviews</h1>
+          <p className="text-xs text-slate-500">Customers rate you from their WhatsApp tracking link. Reply here — they see your reply on the same link.</p>
+        </div>
+        {isBoss && (
+          <button onClick={() => setShowSetup((v) => !v)} className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold">
+            <Settings2 className="w-4 h-4" /> Review settings
+          </button>
+        )}
+      </div>
+
+      {isBoss && (
+        <div className="p-4 rounded-2xl bg-gradient-to-r from-purple-50 to-fuchsia-50 dark:from-purple-950/30 dark:to-fuchsia-950/20 border border-purple-200 dark:border-purple-900">
+          <div className="flex items-center gap-2 text-sm font-black text-purple-800 dark:text-purple-200"><Bot className="w-4 h-4" /> AI auto-reply</div>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {([
+              ['off', 'Off — I reply myself'],
+              ['positive', 'Auto-reply 4–5★, draft for 1–3★ (recommended)'],
+              ['all', 'Auto-reply to every review'],
+            ] as const).map(([v, l]) => (
+              <button key={v} onClick={() => updateReviewSettings({ autoReply: v })}
+                className={`px-3 py-1.5 rounded-full text-[11px] font-bold border ${reviewSettings.autoReply === v ? 'bg-purple-600 border-purple-600 text-white' : 'border-purple-200 dark:border-purple-800 text-purple-800 dark:text-purple-200 bg-white/60 dark:bg-transparent'}`}>
+                {l}
+              </button>
+            ))}
+          </div>
+          <p className="mt-2 text-[11px] text-purple-700/80 dark:text-purple-300/80">
+            AI replies in the customer's own language (Malayalam / English). It runs while the app is open on an admin or manager device — usually within a few seconds of the review. Bad reviews get a draft for you to check first, unless you choose "every review".
           </p>
         </div>
+      )}
 
-        <div className="flex items-center gap-2">
-          <button
-            onClick={copyGoogleReviewLink}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 transition"
-          >
-            <Copy className="w-3.5 h-3.5 text-blue-500" />
-            <span>Copy Google Review Link</span>
-          </button>
-
-          <button
-            onClick={() => {
-              setHasSubmitted(false);
-              setShowSimulatorModal(true);
-            }}
-            className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 px-4 py-2 text-xs font-bold text-white shadow-md shadow-amber-500/20 hover:from-amber-600 hover:to-orange-700 active:scale-95 transition"
-          >
-            <Sparkles className="w-4 h-4" />
-            <span>Test Review Funnel Flow</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Logic Explainer Card */}
-      <div className="rounded-3xl border border-amber-200 dark:border-amber-900/60 bg-gradient-to-r from-amber-500/10 via-orange-500/10 to-amber-500/5 p-5 sm:p-6">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-amber-500 text-white flex items-center justify-center font-bold text-xl shadow-md shrink-0">
-              ★
-            </div>
-            <div>
-              <h3 className="font-extrabold text-slate-900 dark:text-white text-base">
-                SmartCare Two-Way Review Routing Architecture
-              </h3>
-              <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
-                Automatically triggered via WhatsApp after a work order is marked <span className="font-bold text-emerald-600">DELIVERED</span>.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4 pt-4 border-t border-amber-200/60 dark:border-amber-900/40">
-          <div className="p-3.5 rounded-2xl bg-white/80 dark:bg-slate-900/80 border border-emerald-200 dark:border-emerald-900 text-xs space-y-1">
-            <div className="flex items-center gap-1.5 font-bold text-emerald-700 dark:text-emerald-400">
-              <CheckCircle2 className="w-4 h-4" />
-              <span>Positive Ratings (4★ & 5★) — Google Reviews Boost</span>
-            </div>
-            <p className="text-slate-600 dark:text-slate-300 text-[11px]">
-              Customer is praised and immediately forwarded to SmartCare’s verified <strong>Google Business Maps review page</strong> with pre-filled positive keywords to maximize local SEO rankings in Kannur / Kerala.
+      {showSetup && isBoss && (
+        <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
+          <div>
+            <label className="block text-xs font-bold mb-1">Google review link</label>
+            <input value={gUrl} onChange={(e) => setGUrl(e.target.value)} placeholder="https://g.page/r/…/review"
+              className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs" />
+            <p className="mt-1 text-[11px] text-slate-500">
+              Google Maps → your shop → "Ask for reviews" / "Share review form" → copy link. Customers who give 4–5★ get a button to post on Google too.
             </p>
           </div>
-
-          <div className="p-3.5 rounded-2xl bg-white/80 dark:bg-slate-900/80 border border-rose-200 dark:border-rose-900 text-xs space-y-1">
-            <div className="flex items-center gap-1.5 font-bold text-rose-700 dark:text-rose-400">
-              <AlertCircle className="w-4 h-4" />
-              <span>Constructive Ratings (1★ to 3★) — Service Recovery</span>
-            </div>
-            <p className="text-slate-600 dark:text-slate-300 text-[11px]">
-              Feedback stays private and routes exclusively to the Service Center Manager & Admin to intercept negative public reviews and offer immediate warranty rework or service resolution.
-            </p>
+          <div>
+            <label className="block text-xs font-bold mb-1">AI reply style (optional)</label>
+            <input value={tone} onChange={(e) => setTone(e.target.value)} placeholder="e.g. Always mention 6 months warranty. Keep it short."
+              className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs" />
+          </div>
+          <div className="flex justify-end gap-2">
+            <button onClick={() => setShowSetup(false)} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs">Cancel</button>
+            <button onClick={saveSetup} className="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold">Save</button>
           </div>
         </div>
-      </div>
+      )}
 
-      {/* Metrics Row */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs">
-          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Average CSAT</span>
-          <div className="text-2xl font-extrabold text-amber-500 mt-1 flex items-center gap-1">
-            <span>{avg}</span>
-            <span className="text-base">/ 5.0</span>
-          </div>
-          <span className="text-[11px] text-slate-500">{feedbacks.length} Verified Customer Ratings</span>
-        </div>
-
-        <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs">
-          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Net Promoter Score (NPS)</span>
-          <div className="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-1 font-mono">
-            +{nps}
-          </div>
-          <span className="text-[11px] text-emerald-600 font-medium">World-class satisfaction rating</span>
-        </div>
-
-        <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs">
-          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Forwarded to Google</span>
-          <div className="text-2xl font-extrabold text-blue-600 dark:text-blue-400 mt-1 font-mono">
-            {googleRedirected} Reviews
-          </div>
-          <span className="text-[11px] text-slate-500 font-medium">{Math.round((googleRedirected / total) * 100)}% positive conversion</span>
-        </div>
-
-        <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs">
-          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Private Grievances</span>
-          <div className="text-2xl font-extrabold text-purple-600 dark:text-purple-400 mt-1 font-mono">
-            {lowStars} Case(s)
-          </div>
-          <span className="text-[11px] text-purple-600 font-medium">Shielded from public Google page</span>
-        </div>
-      </div>
-
-      {/* Filter Buttons */}
-      <div className="flex items-center gap-2">
-        <button
-          onClick={() => setFilterRating('all')}
-          className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
-            filterRating === 'all'
-              ? 'bg-blue-600 text-white shadow-xs'
-              : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'
-          }`}
-        >
-          All Reviews ({feedbacks.length})
+      {isBoss && !businessProfile.googleReviewUrl && !showSetup && (
+        <button onClick={() => setShowSetup(true)} className="w-full text-left p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900 text-xs flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+          <span>Add your <strong>Google review link</strong> so happy customers can also review you on Google Maps. Tap to add.</span>
         </button>
+      )}
 
-        {[5, 4, 3, 2, 1].map((r) => (
-          <button
-            key={r}
-            onClick={() => setFilterRating(r)}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition flex items-center gap-1 ${
-              filterRating === r
-                ? 'bg-amber-500 text-white shadow-xs'
-                : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'
-            }`}
-          >
-            <span>{r}★</span>
-            <span className="text-[10px] opacity-75">
-              ({feedbacks.filter(f => f.rating === r).length})
-            </span>
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+        <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 col-span-2 lg:col-span-1">
+          <div className="text-2xl font-black text-slate-900 dark:text-white">{n ? avg.toFixed(1) : '–'}</div>
+          <Stars n={Math.round(avg)} />
+          <div className="text-[11px] text-slate-500 mt-1">{n} review{n === 1 ? '' : 's'}</div>
+        </div>
+        {[
+          { l: '5★ reviews', v: n ? `${Math.round((five / n) * 100)}%` : '–', c: 'text-amber-600' },
+          { l: 'Waiting for reply', v: String(needs.length), c: 'text-blue-600' },
+          { l: 'Unhappy, not solved', v: String(lowOpen), c: 'text-rose-600' },
+          { l: 'Went to Google', v: String(gClicks), c: 'text-emerald-600' },
+        ].map((k) => (
+          <div key={k.l} className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+            <div className={`text-2xl font-black ${k.c}`}>{k.v}</div>
+            <div className="text-[11px] text-slate-500">{k.l}</div>
+          </div>
+        ))}
+      </div>
+
+      {n > 0 && (
+        <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-1.5">
+          {dist.map((d) => (
+            <div key={d.s} className="flex items-center gap-2 text-xs">
+              <span className="w-6 font-bold">{d.s}★</span>
+              <div className="flex-1 h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><div className="h-full bg-amber-400" style={{ width: `${(d.c / n) * 100}%` }} /></div>
+              <span className="w-6 text-right text-slate-500">{d.c}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="flex flex-wrap gap-1.5">
+        {([
+          ['needs', `Needs reply (${needs.length})`],
+          ['all', `All reviews (${n})`],
+          ['low', `1–3★ (${feedbacks.filter((f) => f.rating <= 3).length})`],
+          ['ask', `Ask for reviews (${askList.length})`],
+        ] as const).map(([k, l]) => (
+          <button key={k} onClick={() => setTab(k)} className={`px-3 py-1.5 rounded-full text-[11px] font-bold border ${tab === k ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-transparent' : 'border-slate-200 dark:border-slate-700'}`}>
+            {l}
           </button>
         ))}
       </div>
 
-      {/* Reviews Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {filtered.map((fb) => (
-          <div
-            key={fb.id}
-            className="rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs flex flex-col justify-between space-y-4"
-          >
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1 text-amber-500">
-                  {[...Array(5)].map((_, i) => (
-                    <Star
-                      key={i}
-                      className={`w-4 h-4 ${i < fb.rating ? 'fill-amber-500' : 'text-slate-200 dark:text-slate-700'}`}
-                    />
-                  ))}
-                </div>
-
-                {fb.routedToGoogle ? (
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300 flex items-center gap-1">
-                    <ExternalLink className="w-2.5 h-2.5" />
-                    Google Review
-                  </span>
-                ) : (
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300">
-                    Private Escalation
-                  </span>
-                )}
-              </div>
-
-              <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed font-medium">
-                "{fb.comment}"
-              </p>
-            </div>
-
-            <div className="pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-xs">
-              <div>
-                <span className="font-bold text-slate-900 dark:text-white block">{fb.customerName}</span>
-                <span className="font-mono text-[10px] text-blue-600 dark:text-blue-400">Job #{fb.jobNumber}</span>
-              </div>
-              <span className="text-[10px] text-slate-400 font-mono">{fb.date}</span>
-            </div>
+      {tab === 'ask' ? (
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 divide-y divide-slate-100 dark:divide-slate-800">
+          <div className="p-4 text-xs text-slate-600 dark:text-slate-300 flex items-start gap-2">
+            <Megaphone className="w-4 h-4 text-blue-600 shrink-0" />
+            <span>Finished jobs with no review yet. Tap WhatsApp to send the customer a review link — they tap the stars and it shows up here. (The "Ready" and "Delivered" WhatsApp updates also include this link now.)</span>
           </div>
-        ))}
-      </div>
-
-      {/* Simulator Modal */}
-      {showSimulatorModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-fade-in">
-          <div className="w-full max-w-md rounded-3xl bg-white dark:bg-slate-900 p-6 shadow-2xl border border-slate-200 dark:border-slate-800">
-            {!hasSubmitted ? (
-              <form onSubmit={handleSimulateSubmit} className="space-y-4">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-10 h-10 rounded-2xl bg-amber-500 text-white flex items-center justify-center shadow-md">
-                    <Star className="w-5 h-5 fill-white" />
-                  </div>
-                  <div>
-                    <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                      Customer Post-Repair Feedback
-                    </h3>
-                    <p className="text-xs text-slate-500">Test how rating affects the Google review routing</p>
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Select Delivered Work Order
-                  </label>
-                  <select
-                    value={simJobId}
-                    onChange={(e) => setSimJobId(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs font-semibold"
-                  >
-                    {jobs.map(j => (
-                      <option key={j.id} value={j.id}>{j.jobNumber} — {j.customerName} ({j.deviceBrand} {j.deviceModel})</option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="text-center py-2">
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">
-                    How was your repair experience?
-                  </label>
-                  <div className="flex justify-center gap-2">
-                    {[1, 2, 3, 4, 5].map((star) => (
-                      <button
-                        type="button"
-                        key={star}
-                        onMouseEnter={() => setSimHoverRating(star)}
-                        onMouseLeave={() => setSimHoverRating(0)}
-                        onClick={() => setSimRating(star)}
-                        className="p-1 transition-transform hover:scale-125"
-                      >
-                        <Star
-                          className={`w-8 h-8 ${
-                            (simHoverRating || simRating) >= star
-                              ? 'text-amber-500 fill-amber-500'
-                              : 'text-slate-300 dark:text-slate-700'
-                          }`}
-                        />
-                      </button>
-                    ))}
-                  </div>
-                  <span className="text-xs font-bold text-amber-600 block mt-2">
-                    {simRating === 5 ? '5/5 — Perfect & Super Fast!' :
-                     simRating === 4 ? '4/5 — Very Good Service' :
-                     simRating === 3 ? '3/5 — Average' : 'Needs Immediate Improvement'}
-                  </span>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Customer Comments
-                  </label>
-                  <textarea
-                    rows={3}
-                    value={simComment}
-                    onChange={(e) => setSimComment(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 p-2.5 text-xs text-slate-900 dark:text-slate-100"
-                  />
-                </div>
-
-                <div className="pt-2 flex justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowSimulatorModal(false)}
-                    className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    className="px-5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 text-white text-xs font-bold shadow-md"
-                  >
-                    Submit Feedback
-                  </button>
-                </div>
-              </form>
-            ) : (
-              <div className="text-center space-y-4 py-4 animate-fade-in">
-                {simRating >= 4 ? (
-                  <>
-                    <div className="w-14 h-14 rounded-full bg-emerald-100 text-emerald-600 mx-auto flex items-center justify-center">
-                      <Sparkles className="w-8 h-8 animate-spin-slow" />
-                    </div>
-                    <h3 className="text-lg font-extrabold text-slate-900 dark:text-white">
-                      Thank you for your {simRating}★ Review!
-                    </h3>
-                    <p className="text-xs text-slate-600 dark:text-slate-300">
-                      Your positive experience means the world to our technicians. Would you mind copying your feedback to our <strong>Google Maps Business Page</strong>?
-                    </p>
-                    <div className="p-3 rounded-2xl bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-900 text-xs font-mono text-blue-700 dark:text-blue-300 text-left">
-                      "{simComment}"
-                    </div>
-                    <div className="pt-2 flex flex-col gap-2">
-                      <a
-                        href="https://maps.google.com"
-                        target="_blank"
-                        rel="noreferrer"
-                        className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-md transition flex items-center justify-center gap-1.5"
-                      >
-                        <ExternalLink className="w-4 h-4" />
-                        <span>Publish on Google Reviews</span>
-                      </a>
-                      <button
-                        onClick={() => setShowSimulatorModal(false)}
-                        className="w-full py-2 text-xs font-semibold text-slate-500"
-                      >
-                        Close
-                      </button>
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <div className="w-14 h-14 rounded-full bg-amber-100 text-amber-600 mx-auto flex items-center justify-center">
-                      <AlertCircle className="w-8 h-8" />
-                    </div>
-                    <h3 className="text-lg font-extrabold text-slate-900 dark:text-white">
-                      We Apologize for Falling Short
-                    </h3>
-                    <p className="text-xs text-slate-600 dark:text-slate-300">
-                      Your response has been routed directly to our <strong>General Manager</strong>. A senior support specialist will call you within 2 hours to resolve any pending defects or issue a warranty priority bench re-check.
-                    </p>
-                    <div className="pt-2">
-                      <button
-                        onClick={() => setShowSimulatorModal(false)}
-                        className="w-full py-2.5 rounded-xl bg-slate-900 dark:bg-slate-700 text-white text-xs font-bold"
-                      >
-                        Done
-                      </button>
-                    </div>
-                  </>
-                )}
+          {askList.length === 0 ? (
+            <p className="p-6 text-center text-xs text-slate-500">Nothing to ask — every finished job has a review, or no job is ready/delivered yet.</p>
+          ) : askList.map((j) => (
+            <div key={j.id} className="p-3.5 flex items-center gap-3">
+              <div className="flex-1 min-w-0">
+                <div className="text-sm font-bold truncate">{j.customerName}</div>
+                <div className="text-[11px] text-slate-500 truncate">{j.jobNumber} · {j.deviceBrand} {j.deviceModel} · {j.status}</div>
               </div>
-            )}
-          </div>
+              <button onClick={() => { navigator.clipboard?.writeText(reviewLink(j)); addToast('Review link copied', 'success'); }} className="p-2 rounded-lg border border-slate-200 dark:border-slate-700"><Copy className="w-3.5 h-3.5" /></button>
+              <button onClick={() => { openWhatsApp(j.customerPhone, buildReviewRequest(j, businessProfile.name)); setAsked((s) => new Set(s).add(j.id)); }}
+                className={`px-3 py-2 rounded-xl text-white text-[11px] font-bold flex items-center gap-1 ${asked.has(j.id) ? 'bg-slate-400' : 'bg-emerald-600'}`}>
+                <Send className="w-3.5 h-3.5" /> {asked.has(j.id) ? 'Sent' : 'WhatsApp'}
+              </button>
+            </div>
+          ))}
         </div>
+      ) : list.length === 0 ? (
+        <div className="py-14 text-center text-xs text-slate-500 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700">
+          <Star className="w-8 h-8 mx-auto mb-2 text-slate-300" />
+          {tab === 'needs' && n > 0 ? 'All reviews are replied 👍' : 'No reviews yet. Open "Ask for reviews" to send customers the link.'}
+        </div>
+      ) : (
+        <div className="space-y-3">{list.map((fb) => <ReviewCard key={fb.id} fb={fb} job={jobById.get(fb.jobId)} />)}</div>
+      )}
+
+      {businessProfile.googleReviewUrl && (
+        <a href={businessProfile.googleReviewUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[11px] text-blue-600 font-semibold">
+          Open your Google review page <ExternalLink className="w-3 h-3" />
+        </a>
       )}
     </div>
   );

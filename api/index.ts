@@ -325,6 +325,49 @@ app.get('/api/notifications', (_req: Request, res: Response) => {
  * POST /api/notifications/mark-read
  * Mark notification as read
  */
+/**
+ * POST /api/ai/review-reply
+ * Writes a short, warm reply to a customer review, in the customer's own language.
+ */
+app.post('/api/ai/review-reply', async (req: Request, res: Response) => {
+  const { rating, comment, customerName, deviceModel, shopName, shopPhone, tone } = req.body || {};
+  const r = Math.max(1, Math.min(5, Number(rating) || 0));
+  if (!r) return res.status(400).json({ error: 'rating required' });
+  const first = String(customerName || '').split(' ')[0] || 'there';
+  const shop = String(shopName || 'our service center').slice(0, 80);
+  const text = String(comment || '').slice(0, 1000);
+
+  const prompt = `You reply to customer reviews for "${shop}", a mobile phone and MacBook repair shop in Kannur, Kerala.
+Write ONE reply to this review. Rules:
+- Reply in the SAME language and script the customer used (Malayalam, Manglish, English or a mix). If there is no comment, reply in simple English with one short Malayalam thank-you phrase.
+- 2 to 4 short sentences. Warm, human, not salesy. Address the customer as ${first}.
+- Mention their device (${String(deviceModel || 'device').slice(0, 60)}) naturally if it fits.
+- 4-5 stars: thank them sincerely and invite them back.
+- 3 stars or less: apologise without excuses, do not argue, do not promise refunds or free work, and invite them to call ${shopPhone ? String(shopPhone).slice(0, 20) : 'the shop'} so the team can make it right.
+- Never invent facts about the repair. No hashtags. At most one emoji. Sign off as "— ${shop} team".
+${tone ? `- Extra instruction from the owner: ${String(tone).slice(0, 200)}` : ''}
+
+Rating: ${r}/5
+Customer comment: ${text || '(no comment)'}
+
+Return only the reply text.`;
+
+  for (const model of [PRIMARY_MODEL, 'gemini-2.5-flash', 'gemini-2.5-flash-lite']) {
+    try {
+      const out = await ai.models.generateContent({ model, contents: prompt });
+      const reply = (out.text || '').trim().replace(/^["']|["']$/g, '');
+      if (reply) return res.json({ reply, model });
+    } catch (e: any) {
+      console.warn(`review-reply failed on ${model}: ${String(e?.message || e).slice(0, 160)}`);
+    }
+  }
+  // Offline fallback so the button always gives something editable
+  const reply = r >= 4
+    ? `Thank you so much, ${first}! We're really happy your ${deviceModel || 'device'} is working well again. നന്ദി! See you again anytime. — ${shop} team`
+    : `Sorry, ${first}, that we didn't meet your expectations. Please call us${shopPhone ? ` on ${shopPhone}` : ''} so we can look into it and make it right. — ${shop} team`;
+  res.json({ reply, model: 'fallback' });
+});
+
 app.post('/api/notifications/mark-read', (req: Request, res: Response) => {
   const { id } = req.body;
   if (id === 'all') {

@@ -20,6 +20,7 @@ import {
   Purchase,
   Appointment, 
   CustomerFeedback, 
+  ReviewSettings,
   GoogleSyncConfig, 
   User, 
   UserRole, 
@@ -139,6 +140,10 @@ interface AppContextType {
   submitCustomerFeedback: (feedback: Omit<CustomerFeedback, 'id' | 'date' | 'sentiment' | 'routedToGoogle' | 'googleReviewClicked' | 'resolved'>) => CustomerFeedback;
   recordGoogleReviewClick: (feedbackId: string) => void;
   resolveFeedback: (feedbackId: string, adminNotes: string) => void;
+  reviewSettings: ReviewSettings;
+  updateReviewSettings: (u: Partial<ReviewSettings>) => void;
+  generateReviewReply: (fb: CustomerFeedback) => Promise<string>;
+  replyToFeedback: (feedbackId: string, reply: string, byAI?: boolean) => void;
   triggerGoogleSync: () => Promise<void>;
   restoreFromGoogleBackup: () => void;
   resetAllData: () => void;
@@ -332,6 +337,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const cloudReady = signedIn && jobsLoaded && usersLoaded;
 
   // Brands and service categories the shop added itself (shared by the whole company)
+  const [reviewSettings, setReviewSettings] = useCloudSetting<ReviewSettings>('reviews', { autoReply: 'positive', tone: '' }, scope?.orgId ?? null, isRealAdmin || profile?.role === 'manager');
   const [catalog, setCatalog] = useCloudSetting<Catalog>('catalog', EMPTY_CATALOG, scope?.orgId ?? null, signedIn);
   const categoryOptions: CategoryOption[] = [
     ...BUILTIN_CATEGORIES,
@@ -1325,6 +1331,61 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     addToast('Internal feedback resolved and logged', 'success');
   };
 
+  const updateReviewSettings = (u: Partial<ReviewSettings>) => setReviewSettings(prev => ({ ...prev, ...u }));
+
+  const generateReviewReply = async (fb: CustomerFeedback): Promise<string> => {
+    const res = await fetch('/api/ai/review-reply', {
+      method: 'POST',
+      headers: await apiHeaders(),
+      body: JSON.stringify({
+        rating: fb.rating, comment: fb.comment, customerName: fb.customerName, deviceModel: fb.deviceModel,
+        shopName: businessProfile.name, shopPhone: businessProfile.phone, tone: reviewSettings.tone,
+      }),
+    });
+    if (!res.ok) throw new Error(`AI reply failed (${res.status})`);
+    const j = await res.json();
+    return String(j.reply || '');
+  };
+
+  const replyToFeedback = (feedbackId: string, reply: string, byAI = false) => {
+    const text = reply.trim();
+    setFeedbacks(prev => prev.map(f => f.id === feedbackId ? {
+      ...f, reply: text || undefined, repliedAt: text ? new Date().toISOString() : undefined,
+      repliedBy: text ? (byAI ? 'AI auto-reply' : currentUser.name) : undefined, replyByAI: text ? byAI : undefined,
+      resolved: text ? (f.rating >= 4 ? true : f.resolved) : f.resolved,
+    } : f));
+    if (!byAI) addToast(text ? 'Reply saved — the customer sees it on their tracking link' : 'Reply removed', 'success');
+  };
+
+  // AI auto-reply: runs on admin/manager devices while the app is open.
+  const autoTried = React.useRef<Set<string>>(new Set());
+  React.useEffect(() => {
+    const role = currentUser?.role;
+    if (!signedIn || reviewSettings.autoReply === 'off' || (role !== 'admin' && role !== 'manager')) return;
+    const todo = feedbacks.filter(f => !f.reply && !f.aiDraft && f.source === 'customer_link' && !autoTried.current.has(f.id));
+    if (todo.length === 0) return;
+    todo.forEach(f => autoTried.current.add(f.id));
+    const timer = setTimeout(async () => {
+      for (const f of todo) {
+        try {
+          const text = await generateReviewReply(f);
+          if (!text) continue;
+          const post = reviewSettings.autoReply === 'all' || f.rating >= 4;
+          setFeedbacks(prev => prev.map(x => {
+            if (x.id !== f.id || x.reply || x.aiDraft) return x; // someone already handled it
+            return post
+              ? { ...x, reply: text, repliedAt: new Date().toISOString(), repliedBy: 'AI auto-reply', replyByAI: true, resolved: x.rating >= 4 ? true : x.resolved }
+              : { ...x, aiDraft: text };
+          }));
+        } catch (e) {
+          console.warn('AI auto-reply failed', e);
+        }
+      }
+    }, 1500 + Math.random() * 4000);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [feedbacks, reviewSettings.autoReply, signedIn, currentUser?.role]);
+
   // Google Sheets Backup
   const triggerGoogleSync = async () => {
     setGoogleSyncConfig(prev => ({ ...prev, syncStatus: 'syncing' }));
@@ -1565,6 +1626,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         submitCustomerFeedback,
         recordGoogleReviewClick,
         resolveFeedback,
+        reviewSettings,
+        updateReviewSettings,
+        generateReviewReply,
+        replyToFeedback,
         triggerGoogleSync,
         restoreFromGoogleBackup,
         resetAllData,
