@@ -112,6 +112,14 @@ export const JobPrintModal: React.FC<{
                 {job.issueDescription}
               </p>
             </div>
+            {job.intakeNotes && (
+              <div>
+                <span className="text-[10px] text-slate-500 block">Customer Note:</span>
+                <p className="text-[11px] text-slate-800 bg-amber-50 p-2 rounded border border-amber-200 whitespace-pre-wrap">
+                  {job.intakeNotes}
+                </p>
+              </div>
+            )}
             <div>
               <span className="text-[10px] text-slate-500 block">Physical Cosmetic State:</span>
               <p className="text-slate-600 text-[11px]">

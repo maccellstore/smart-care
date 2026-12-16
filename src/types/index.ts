@@ -85,6 +85,15 @@ export interface Customer {
   createdAt: string;
 }
 
+export interface JobNote {
+  id: string;
+  kind: 'intake' | 'technician' | 'front_desk';
+  text: string;
+  by: string;
+  role: string;
+  at: string;
+}
+
 export interface JobPhoto {
   id: string;
   url: string;
@@ -117,6 +126,10 @@ export interface Job {
   passcodePattern?: string;
   issueDescription: string;
   technicianNotes?: string;
+  /** What the customer said / anything to remember at drop-off (printed on the job sheet) */
+  intakeNotes?: string;
+  /** Running notepad: every saved note keeps who wrote it and when */
+  notes?: JobNote[];
   physicalCondition: string; // scratches, dents, liquid indicators
   priority: Priority;
   status: JobStatus;

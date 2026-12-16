@@ -155,6 +155,7 @@ interface AppContextType {
   brandOptions: string[];
   addCustomCategory: (label: string) => string;
   addCustomBrand: (name: string) => void;
+  addJobNote: (jobId: string, text: string, kind?: 'intake' | 'technician' | 'front_desk') => void;
 }
 
 export interface BusinessProfile {
@@ -799,6 +800,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
+  const addJobNote = (jobId: string, text: string, kind?: 'intake' | 'technician' | 'front_desk') => {
+    const clean = text.trim();
+    if (!clean) return;
+    const now = new Date();
+    const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
+    const note = {
+      id: 'n-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+      kind: kind || (currentRole === 'technician' ? 'technician' : 'front_desk'),
+      text: clean,
+      by: currentUser.name,
+      role: currentRole,
+      at: local.toISOString().replace('T', ' ').substring(0, 16)
+    } as const;
+    setJobs(prev => prev.map(job => (job.id === jobId ? { ...job, notes: [...(job.notes || []), note] } : job)));
+  };
+
   const addJobPhoto = (jobId: string, photoUrl: string, type: 'before' | 'after' | 'internal', caption: string) => {
     const now = new Date();
     const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
@@ -1397,7 +1414,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         categoryOptions,
         brandOptions,
         addCustomCategory,
-        addCustomBrand
+        addCustomBrand,
+        addJobNote
       }}
     >
       {children}

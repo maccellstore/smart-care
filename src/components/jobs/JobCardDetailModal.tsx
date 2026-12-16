@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { JobNotesPad } from './JobNotesPad';
 import { PhotoCapture, StoredImage, PhotoViewer } from '../common/PhotoKit';
 import { isStockPhoto } from '../../lib/photos';
 import { buildStatusMessage, openWhatsApp, trackingLink } from '../../lib/whatsapp';
@@ -315,28 +316,7 @@ export const JobCardDetailModal: React.FC<{
                 </div>
               </div>
 
-              {/* Technician Repair Notes */}
-              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60">
-                <div className="flex items-center justify-between mb-2">
-                  <h4 className="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
-                    <Wrench className="w-3.5 h-3.5 text-purple-500" />
-                    <span>Technician Internal Bench Notes</span>
-                  </h4>
-                  <button
-                    onClick={handleSaveNotes}
-                    className="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-semibold"
-                  >
-                    Save Notes
-                  </button>
-                </div>
-                <textarea
-                  rows={3}
-                  value={technicianNote}
-                  onChange={(e) => setTechnicianNote(e.target.value)}
-                  placeholder="Record diagnostics, logic board solder notes, voltage rail readings, replaced ICs..."
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-2.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-blue-500"
-                />
-              </div>
+              <JobNotesPad job={job} />
             </div>
 
             {/* Right 1 Col: Barcode, QR, Financials */}

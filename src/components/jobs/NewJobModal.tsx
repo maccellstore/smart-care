@@ -59,6 +59,7 @@ export const NewJobModal: React.FC<{
   const [deviceBrand, setDeviceBrand] = useState('');
   const [sendWhatsApp, setSendWhatsApp] = useState(true);
   const [intakePhotos, setIntakePhotos] = useState<string[]>([]);
+  const [intakeNotes, setIntakeNotes] = useState('');
   const [intakeFolder] = useState(() => `${Date.now()}`);
   const [deviceModel, setDeviceModel] = useState(initialData?.deviceModel || '');
   const [serialOrImei, setSerialOrImei] = useState('');
@@ -180,7 +181,8 @@ export const NewJobModal: React.FC<{
       advancePaid: Number(advancePaid) || 0,
       dueDate,
       assignedTechnicianId,
-      assignedTechnicianName: assignedTech?.name
+      assignedTechnicianName: assignedTech?.name,
+      intakeNotes: intakeNotes.trim() || undefined
     });
 
     if (created) {
@@ -427,7 +429,20 @@ export const NewJobModal: React.FC<{
               )}
             </div>
 
-            <div className="mt-3">
+                        <div className="mt-3">
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Customer note / extra remarks
+              </label>
+              <textarea
+                rows={2}
+                value={intakeNotes}
+                onChange={(e) => setIntakeNotes(e.target.value)}
+                placeholder="Anything the customer mentioned: data backup needed, SIM/case/charger kept, earlier repair elsewhere, call before replacing parts…"
+                className="w-full rounded-xl border border-amber-200 dark:border-amber-900 bg-amber-50/60 dark:bg-amber-950/20 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-amber-500"
+              />
+            </div>
+
+<div className="mt-3">
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                 Physical Inspection (Scratches / Dents / Liquid Contact Indicator)
               </label>
