@@ -25,7 +25,8 @@ const ReviewCard: React.FC<{ fb: CustomerFeedback; job?: Job }> = ({ fb, job }) 
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState(fb.adminNotes || '');
   const canReply = currentRole !== 'technician';
-  const phone = fb.customerPhone || job?.customerPhone || '';
+  const isGoogle = fb.source === 'google';
+  const phone = isGoogle ? '' : (fb.customerPhone || job?.customerPhone || '');
   const low = fb.rating <= 3;
 
   React.useEffect(() => { if (!fb.reply && fb.aiDraft && !text) setText(fb.aiDraft); }, [fb.aiDraft]); // eslint-disable-line
@@ -52,11 +53,13 @@ const ReviewCard: React.FC<{ fb: CustomerFeedback; job?: Job }> = ({ fb, job }) 
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
+            {isGoogle && fb.reviewerPhoto && <img src={fb.reviewerPhoto} alt="" referrerPolicy="no-referrer" className="w-6 h-6 rounded-full" />}
             <Stars n={fb.rating} />
             <span className="text-sm font-bold text-slate-900 dark:text-white">{fb.customerName || 'Customer'}</span>
-            {fb.source !== 'customer_link' && <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">entered by staff</span>}
+            {isGoogle && <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300">Google Maps</span>}
+            {!isGoogle && fb.source !== 'customer_link' && <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">entered by staff</span>}
           </div>
-          <p className="text-[11px] text-slate-500">{fb.jobNumber} · {fb.deviceModel} · {fmt(fb.date)}</p>
+          <p className="text-[11px] text-slate-500">{isGoogle ? `Google review · ${fmt(fb.date)}` : `${fb.jobNumber} · ${fb.deviceModel} · ${fmt(fb.date)}`}</p>
         </div>
         <div className="flex flex-col items-end gap-1 shrink-0">
           {fb.reply ? (
@@ -79,6 +82,14 @@ const ReviewCard: React.FC<{ fb: CustomerFeedback; job?: Job }> = ({ fb, job }) 
             {canReply && <button onClick={() => { setText(fb.reply || ''); setEditing(true); }} className="text-[11px] text-blue-600 font-semibold flex items-center gap-0.5"><Pencil className="w-3 h-3" /> Edit</button>}
           </div>
           <p className="mt-1 text-sm text-slate-800 dark:text-slate-100 whitespace-pre-line">{fb.reply}</p>
+          {isGoogle && (
+            <p className={`mt-2 text-[11px] font-semibold ${fb.googlePending ? 'text-amber-600' : fb.googleReplyState === 'REJECTED' ? 'text-rose-600' : 'text-emerald-600'}`}>
+              {fb.googlePending ? '⏳ Will be posted on Google Maps within an hour'
+                : fb.googleReplyState === 'REJECTED' ? '✗ Google rejected this reply — edit and save again'
+                : fb.googleReplyState === 'PENDING' ? '⏳ Posted — Google is checking it'
+                : '✓ Live on Google Maps'}
+            </p>
+          )}
           {phone && <button onClick={sendWhatsApp} className="mt-2 text-[11px] font-bold text-emerald-700 flex items-center gap-1"><Send className="w-3 h-3" /> Send this reply on WhatsApp</button>}
         </div>
       ) : canReply ? (
@@ -124,17 +135,21 @@ const ReviewCard: React.FC<{ fb: CustomerFeedback; job?: Job }> = ({ fb, job }) 
 };
 
 export const FeedbackView: React.FC = () => {
-  const { feedbacks, jobs, businessProfile, updateBusinessProfile, reviewSettings, updateReviewSettings, currentRole, addToast } = useApp();
+  const { feedbacks: allFeedbacks, jobs, businessProfile, updateBusinessProfile, reviewSettings, updateReviewSettings, currentRole, addToast, googleReviews } = useApp();
   const [tab, setTab] = useState<'needs' | 'all' | 'low' | 'ask'>('needs');
+  const [src, setSrc] = useState<'all' | 'app' | 'google'>('all');
+  const feedbacks = allFeedbacks.filter((f) => src === 'all' || (src === 'google' ? f.source === 'google' : f.source !== 'google'));
+  const googleCount = allFeedbacks.filter((f) => f.source === 'google').length;
   const [showSetup, setShowSetup] = useState(false);
   const [gUrl, setGUrl] = useState(businessProfile.googleReviewUrl || '');
   const [tone, setTone] = useState(reviewSettings.tone || '');
   const [asked, setAsked] = useState<Set<string>>(new Set());
+  const [shown, setShown] = useState(30);
   const isBoss = currentRole === 'admin' || currentRole === 'manager';
 
   const sorted = useMemo(() => [...feedbacks].sort((a, b) => (b.date || '').localeCompare(a.date || '')), [feedbacks]);
   const jobById = useMemo(() => new Map(jobs.map((j) => [j.id, j])), [jobs]);
-  const reviewedJobIds = new Set(feedbacks.map((f) => f.jobId));
+  const reviewedJobIds = new Set(allFeedbacks.map((f) => f.jobId));
   const askList = jobs
     .filter((j) => (j.status === 'delivered' || j.status === 'ready') && !reviewedJobIds.has(j.id) && (j.customerPhone || '').replace(/\D/g, '').length >= 10)
     .slice(0, 40);
@@ -188,7 +203,7 @@ export const FeedbackView: React.FC = () => {
             ))}
           </div>
           <p className="mt-2 text-[11px] text-purple-700/80 dark:text-purple-300/80">
-            AI replies in the customer's own language (Malayalam / English). It runs while the app is open on an admin or manager device — usually within a few seconds of the review. Bad reviews get a draft for you to check first, unless you choose "every review".
+            AI replies in the customer's own language (Malayalam / English). New Google Maps reviews get the same treatment, but AI posts on Google only for 4–5★ — lower ratings always wait for you. It runs while the app is open on an admin or manager device — usually within a few seconds of the review. Bad reviews get a draft for you to check first, unless you choose "every review".
           </p>
         </div>
       )}
@@ -221,6 +236,21 @@ export const FeedbackView: React.FC = () => {
           <span>Add your <strong>Google review link</strong> so happy customers can also review you on Google Maps. Tap to add.</span>
         </button>
       )}
+
+      {googleCount > 0 && (
+        <div className="p-3 rounded-2xl bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-900 text-xs flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="font-black text-blue-800 dark:text-blue-200">Google Maps connected</span>
+          {googleReviews.average ? <span><strong>{Number(googleReviews.average).toFixed(1)}★</strong> on Google · {googleReviews.total} reviews</span> : null}
+          {googleReviews.lastSync && <span className="text-slate-500">Last checked {fmt(googleReviews.lastSync)} · checks every hour</span>}
+          {googleReviews.mapsUri && <a href={googleReviews.mapsUri} target="_blank" rel="noreferrer" className="text-blue-600 font-semibold inline-flex items-center gap-0.5">Open on Maps <ExternalLink className="w-3 h-3" /></a>}
+        </div>
+      )}
+
+      <div className="flex gap-1.5">
+        {([['all', 'All sources'], ['google', `Google Maps (${googleCount})`], ['app', `From app link (${allFeedbacks.length - googleCount})`]] as const).map(([k, l]) => (
+          <button key={k} onClick={() => setSrc(k)} className={`px-3 py-1.5 rounded-xl text-[11px] font-bold ${src === k ? 'bg-blue-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'}`}>{l}</button>
+        ))}
+      </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
         <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 col-span-2 lg:col-span-1">
@@ -294,7 +324,12 @@ export const FeedbackView: React.FC = () => {
           {tab === 'needs' && n > 0 ? 'All reviews are replied 👍' : 'No reviews yet. Open "Ask for reviews" to send customers the link.'}
         </div>
       ) : (
-        <div className="space-y-3">{list.map((fb) => <ReviewCard key={fb.id} fb={fb} job={jobById.get(fb.jobId)} />)}</div>
+        <div className="space-y-3">
+          {list.slice(0, shown).map((fb) => <ReviewCard key={fb.id} fb={fb} job={jobById.get(fb.jobId)} />)}
+          {list.length > shown && (
+            <button onClick={() => setShown((n) => n + 30)} className="w-full py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold">Show more ({list.length - shown} left)</button>
+          )}
+        </div>
       )}
 
       {businessProfile.googleReviewUrl && (

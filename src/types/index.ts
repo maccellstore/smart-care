@@ -305,12 +305,27 @@ export interface CustomerFeedback {
   adminNotes?: string;
   resolved: boolean;
   customerPhone?: string;
-  source?: 'customer_link' | 'staff';
+  source?: 'customer_link' | 'staff' | 'google';
+  reviewerPhoto?: string;
+  googleReviewName?: string;
+  googleReplyState?: string; // APPROVED / PENDING / REJECTED from Google
+  googlePending?: boolean;   // reply typed in the app, waiting for the hourly sync to post it
+  googlePostedAt?: string;
+  autoEligible?: boolean;    // Google review new enough for AI auto-reply
   reply?: string;
   repliedAt?: string;
   repliedBy?: string;
   replyByAI?: boolean;
   aiDraft?: string;
+}
+
+export interface GoogleReviewsSync {
+  lastSync?: string;
+  average?: number;
+  total?: number;
+  title?: string;
+  mapsUri?: string;
+  newReviewUri?: string;
 }
 
 export interface ReviewSettings {

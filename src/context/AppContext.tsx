@@ -21,6 +21,7 @@ import {
   Appointment, 
   CustomerFeedback, 
   ReviewSettings,
+  GoogleReviewsSync,
   GoogleSyncConfig, 
   User, 
   UserRole, 
@@ -141,6 +142,7 @@ interface AppContextType {
   recordGoogleReviewClick: (feedbackId: string) => void;
   resolveFeedback: (feedbackId: string, adminNotes: string) => void;
   reviewSettings: ReviewSettings;
+  googleReviews: GoogleReviewsSync;
   updateReviewSettings: (u: Partial<ReviewSettings>) => void;
   generateReviewReply: (fb: CustomerFeedback) => Promise<string>;
   replyToFeedback: (feedbackId: string, reply: string, byAI?: boolean) => void;
@@ -338,6 +340,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Brands and service categories the shop added itself (shared by the whole company)
   const [reviewSettings, setReviewSettings] = useCloudSetting<ReviewSettings>('reviews', { autoReply: 'positive', tone: '' }, scope?.orgId ?? null, isRealAdmin || profile?.role === 'manager');
+  const [googleReviews] = useCloudSetting<GoogleReviewsSync>('google_reviews_sync', {}, scope?.orgId ?? null, false);
   const [catalog, setCatalog] = useCloudSetting<Catalog>('catalog', EMPTY_CATALOG, scope?.orgId ?? null, signedIn);
   const categoryOptions: CategoryOption[] = [
     ...BUILTIN_CATEGORIES,
@@ -1353,8 +1356,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ...f, reply: text || undefined, repliedAt: text ? new Date().toISOString() : undefined,
       repliedBy: text ? (byAI ? 'AI auto-reply' : currentUser.name) : undefined, replyByAI: text ? byAI : undefined,
       resolved: text ? (f.rating >= 4 ? true : f.resolved) : f.resolved,
+      ...(f.source === 'google' && text ? { googlePending: true, googleReplyState: 'WAITING' } : {}),
     } : f));
-    if (!byAI) addToast(text ? 'Reply saved — the customer sees it on their tracking link' : 'Reply removed', 'success');
+    const isGoogle = feedbacks.find(f => f.id === feedbackId)?.source === 'google';
+    if (!byAI) addToast(text ? (isGoogle ? 'Reply saved — it will be posted on Google Maps within an hour' : 'Reply saved — the customer sees it on their tracking link') : 'Reply removed', 'success');
   };
 
   // AI auto-reply: runs on admin/manager devices while the app is open.
@@ -1362,7 +1367,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   React.useEffect(() => {
     const role = currentUser?.role;
     if (!signedIn || reviewSettings.autoReply === 'off' || (role !== 'admin' && role !== 'manager')) return;
-    const todo = feedbacks.filter(f => !f.reply && !f.aiDraft && f.source === 'customer_link' && !autoTried.current.has(f.id));
+    const todo = feedbacks.filter(f => !f.reply && !f.aiDraft && !autoTried.current.has(f.id)
+      && (f.source === 'customer_link' || (f.source === 'google' && f.autoEligible)));
     if (todo.length === 0) return;
     todo.forEach(f => autoTried.current.add(f.id));
     const timer = setTimeout(async () => {
@@ -1370,11 +1376,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         try {
           const text = await generateReviewReply(f);
           if (!text) continue;
-          const post = reviewSettings.autoReply === 'all' || f.rating >= 4;
+          // Google replies are public: AI posts only for 4-5★; anything lower waits for a person.
+          const post = f.source === 'google' ? f.rating >= 4 : (reviewSettings.autoReply === 'all' || f.rating >= 4);
           setFeedbacks(prev => prev.map(x => {
             if (x.id !== f.id || x.reply || x.aiDraft) return x; // someone already handled it
             return post
-              ? { ...x, reply: text, repliedAt: new Date().toISOString(), repliedBy: 'AI auto-reply', replyByAI: true, resolved: x.rating >= 4 ? true : x.resolved }
+              ? { ...x, reply: text, repliedAt: new Date().toISOString(), repliedBy: 'AI auto-reply', replyByAI: true, resolved: x.rating >= 4 ? true : x.resolved,
+                  ...(x.source === 'google' ? { googlePending: true, googleReplyState: 'WAITING' } : {}) }
               : { ...x, aiDraft: text };
           }));
         } catch (e) {
@@ -1627,6 +1635,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         recordGoogleReviewClick,
         resolveFeedback,
         reviewSettings,
+        googleReviews,
         updateReviewSettings,
         generateReviewReply,
         replyToFeedback,
