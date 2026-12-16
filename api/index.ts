@@ -46,11 +46,12 @@ const ai = new GoogleGenAI({
 const PRIMARY_MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
 const ATTEMPTS: { model: string; grounded: boolean }[] = [
   { model: PRIMARY_MODEL, grounded: true },
-  { model: 'gemini-2.5-flash', grounded: true },
-  { model: PRIMARY_MODEL, grounded: false },
-  { model: 'gemini-2.5-flash', grounded: false },
-  { model: 'gemini-2.5-flash-lite', grounded: false },
+  { model: 'gemini-3.5-flash-lite', grounded: true },
+  { model: 'gemini-3.5-flash-lite', grounded: false },
+  { model: 'gemini-3.1-flash-lite', grounded: false },
 ];
+// Short text jobs (review replies): fastest models first.
+const FAST_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', PRIMARY_MODEL];
 async function generateWithFallback(prompt: string) {
   let lastErr: any;
   for (const a of ATTEMPTS) {
@@ -355,9 +356,9 @@ Return only the reply text.`;
   const errors: string[] = [];
   const withTimeout = <T,>(p: Promise<T>, ms: number) =>
     Promise.race([p, new Promise<T>((_, rej) => setTimeout(() => rej(new Error(`timeout ${ms}ms`)), ms))]);
-  for (const model of Array.from(new Set(['gemini-2.5-flash', 'gemini-2.5-flash-lite', PRIMARY_MODEL]))) {
+  for (const model of Array.from(new Set(FAST_MODELS))) {
     try {
-      const out = await withTimeout(ai.models.generateContent({ model, contents: prompt }), 12000);
+      const out = await withTimeout(ai.models.generateContent({ model, contents: prompt }), model === PRIMARY_MODEL ? 25000 : 12000);
       const reply = (out.text || '').trim().replace(/^["']|["']$/g, '');
       if (reply) return res.json({ reply, model });
       errors.push(`${model}: empty`);
