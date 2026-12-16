@@ -104,7 +104,7 @@ const ReviewCard: React.FC<{ fb: CustomerFeedback; job?: Job }> = ({ fb, job }) 
               {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />} {text ? 'Rewrite with AI' : 'Write reply with AI'}
             </button>
             <button onClick={save} disabled={!text.trim()} className="px-3 py-2 rounded-xl bg-blue-600 disabled:opacity-40 text-white text-xs font-bold flex items-center gap-1.5">
-              <CheckCircle2 className="w-3.5 h-3.5" /> Save reply
+              <CheckCircle2 className="w-3.5 h-3.5" /> {isGoogle ? 'Save & post on Google' : 'Save reply'}
             </button>
             {phone && text.trim() && (
               <button onClick={() => { save(); openWhatsApp(phone, `${text}${job ? `\n\n${reviewLink(job)}` : ''}`); }} className="px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold flex items-center gap-1.5">
