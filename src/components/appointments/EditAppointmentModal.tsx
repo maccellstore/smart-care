@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { CategorySelect, BrandInput } from '../common/CatalogInputs';
 import { Appointment, ServiceCategory } from '../../types';
 import { useApp } from '../../context/AppContext';
 import { 
@@ -156,17 +157,7 @@ export const EditAppointmentModal: React.FC<EditAppointmentModalProps> = ({
               <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
                 Device Category
               </label>
-              <select
-                value={deviceType}
-                onChange={(e) => setDeviceType(e.target.value as ServiceCategory)}
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs font-semibold focus:outline-none"
-              >
-                <option value="mobile">Mobile Phone</option>
-                <option value="macbook">Apple MacBook</option>
-                <option value="laptop">Windows Laptop</option>
-                <option value="tablet">iPad / Tablet</option>
-                <option value="electronics">Electronics</option>
-              </select>
+              <CategorySelect value={deviceType} onChange={(v) => setDeviceType(v as any)} className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs font-semibold focus:outline-none" />
             </div>
           </div>
 

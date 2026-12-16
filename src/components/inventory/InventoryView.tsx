@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { CategorySelect, BrandInput } from '../common/CatalogInputs';
 import { useApp } from '../../context/AppContext';
 import { useI18n } from '../../i18n/translations';
 import { SparePart, ServiceCategory } from '../../types';
@@ -331,18 +332,7 @@ export const InventoryView: React.FC = () => {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Category</label>
-                  <select
-                    value={category}
-                    onChange={(e) => setCategory(e.target.value as ServiceCategory)}
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs font-semibold"
-                  >
-                    <option value="mobile">Mobile</option>
-                    <option value="macbook">MacBook</option>
-                    <option value="laptop">Laptop</option>
-                    <option value="tablet">Tablet</option>
-                    <option value="electronics">Electronics</option>
-                    <option value="accessories">Accessories</option>
-                  </select>
+                  <CategorySelect value={category} onChange={(v) => setCategory(v as any)} className="w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs font-semibold" />
                 </div>
               </div>
 

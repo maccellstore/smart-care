@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { CategorySelect, BrandInput } from '../common/CatalogInputs';
 import { useApp } from '../../context/AppContext';
 import { useI18n } from '../../i18n/translations';
 import { ServiceCategory, Priority, JobStatus } from '../../types';
@@ -37,7 +38,8 @@ export const NewJobModal: React.FC<{
     createCustomer, 
     language,
     performGoogleSearchDiagnosis,
-    addToast
+    addToast,
+    addCustomBrand
   } = useApp();
   const t = useI18n(language);
 
@@ -49,7 +51,7 @@ export const NewJobModal: React.FC<{
   const [customerAddress, setCustomerAddress] = useState('');
 
   const [category, setCategory] = useState<ServiceCategory>('mobile');
-  const [deviceBrand, setDeviceBrand] = useState('Apple');
+  const [deviceBrand, setDeviceBrand] = useState('');
   const [deviceModel, setDeviceModel] = useState(initialData?.deviceModel || '');
   const [serialOrImei, setSerialOrImei] = useState('');
   const [passcodePattern, setPasscodePattern] = useState('');
@@ -150,6 +152,7 @@ export const NewJobModal: React.FC<{
     }
 
     const assignedTech = users.find(u => u.id === assignedTechnicianId);
+    addCustomBrand(deviceBrand); // remember new brands for next time
 
     createJob({
       customerId: targetCustId,
@@ -157,7 +160,7 @@ export const NewJobModal: React.FC<{
       customerPhone: customerPhone || '+91 99999 00000',
       customerEmail: customerEmail,
       category,
-      deviceBrand: deviceBrand || 'Generic',
+      deviceBrand: deviceBrand.trim() || 'Generic',
       deviceModel: deviceModel || 'Device',
       serialOrImei: serialOrImei || `SN-${Math.floor(100000 + Math.random() * 900000)}`,
       passcodePattern,
@@ -289,33 +292,14 @@ export const NewJobModal: React.FC<{
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                   Service Category *
                 </label>
-                <select
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value as ServiceCategory)}
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs font-medium text-slate-900 dark:text-slate-100 focus:outline-none focus:border-purple-500"
-                >
-                  <option value="mobile">Mobile Phone</option>
-                  <option value="macbook">MacBook & iMac</option>
-                  <option value="laptop">Windows Laptop</option>
-                  <option value="tablet">iPad / Tablet</option>
-                  <option value="software">Software & Recovery</option>
-                  <option value="accessories">Accessories</option>
-                  <option value="electronics">Other Electronics</option>
-                </select>
+                <CategorySelect value={category} onChange={(v) => setCategory(v as any)} className="w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs font-medium text-slate-900 dark:text-slate-100 focus:outline-none focus:border-purple-500" />
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                   Brand *
                 </label>
-                <input
-                  type="text"
-                  required
-                  value={deviceBrand}
-                  onChange={(e) => setDeviceBrand(e.target.value)}
-                  placeholder="e.g. Apple, Dell, Lenovo, Sony"
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-purple-500"
-                />
+                <BrandInput required value={deviceBrand} onChange={setDeviceBrand} className="w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-purple-500" />
               </div>
 
               <div>

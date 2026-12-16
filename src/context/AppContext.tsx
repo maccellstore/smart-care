@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useRef } from 'r
 import { useAuth } from './AuthContext';
 import { useCloudCollection, useCloudSetting, setCloudErrorHandler } from '../lib/cloudSync';
 import { supabase } from '../lib/supabase';
+import { BUILTIN_CATEGORIES, BUILTIN_BRANDS, EMPTY_CATALOG, Catalog, CategoryOption, slugify } from '../lib/catalog';
 
 const apiHeaders = async (): Promise<Record<string, string>> => {
   const { data } = await supabase.auth.getSession();
@@ -150,6 +151,10 @@ interface AppContextType {
   isRealAdmin: boolean;
   cloudReady: boolean;
   currentBranch?: import('../lib/supabase').Branch;
+  categoryOptions: CategoryOption[];
+  brandOptions: string[];
+  addCustomCategory: (label: string) => string;
+  addCustomBrand: (name: string) => void;
 }
 
 export interface BusinessProfile {
@@ -313,6 +318,33 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [googleSyncConfig, setGoogleSyncConfig] = useCloudSetting<GoogleSyncConfig>('google_sync', initialGoogleSyncConfig, scope?.orgId ?? null, signedIn);
   const [businessProfile, setBusinessProfile] = useCloudSetting<BusinessProfile>('business', { ...DEFAULT_BUSINESS, name: orgName === 'Maccell' ? 'Maccell Store' : orgName, address: orgName === 'Maccell' ? DEFAULT_BUSINESS.address : '' }, scope?.orgId ?? null, isRealAdmin || profile?.role === 'manager');
   const cloudReady = signedIn && jobsLoaded && usersLoaded;
+
+  // Brands and service categories the shop added itself (shared by the whole company)
+  const [catalog, setCatalog] = useCloudSetting<Catalog>('catalog', EMPTY_CATALOG, scope?.orgId ?? null, signedIn);
+  const categoryOptions: CategoryOption[] = [
+    ...BUILTIN_CATEGORIES,
+    ...(catalog.categories || []).filter(c => !BUILTIN_CATEGORIES.some(b => b.value === c.value)),
+  ];
+  const brandOptions: string[] = Array.from(
+    new Map([...BUILTIN_BRANDS, ...(catalog.brands || [])].map(b => [b.toLowerCase(), b])).values()
+  ).sort((a, b) => a.localeCompare(b));
+
+  const addCustomCategory = (label: string): string => {
+    const clean = label.trim().replace(/\s+/g, ' ');
+    if (!clean) return '';
+    const existing = categoryOptions.find(c => c.label.toLowerCase() === clean.toLowerCase() || c.value === slugify(clean));
+    if (existing) return existing.value;
+    const option = { value: slugify(clean), label: clean };
+    setCatalog(prev => ({ brands: prev.brands || [], categories: [...(prev.categories || []), option] }));
+    addToast(`New category "${clean}" added`, 'success');
+    return option.value;
+  };
+
+  const addCustomBrand = (name: string) => {
+    const clean = name.trim().replace(/\s+/g, ' ');
+    if (!clean || brandOptions.some(b => b.toLowerCase() === clean.toLowerCase())) return;
+    setCatalog(prev => ({ categories: prev.categories || [], brands: [...(prev.brands || []), clean] }));
+  };
 
   const updateBusinessProfile = (updates: Partial<BusinessProfile>) => {
     setBusinessProfile(prev => ({ ...prev, ...updates }));
@@ -1360,7 +1392,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         ensureStaffMember,
         isRealAdmin,
         cloudReady,
-        currentBranch
+        currentBranch,
+        categoryOptions,
+        brandOptions,
+        addCustomCategory,
+        addCustomBrand
       }}
     >
       {children}

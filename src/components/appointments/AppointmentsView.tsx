@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { CategorySelect, BrandInput } from '../common/CatalogInputs';
 import { useApp } from '../../context/AppContext';
 import { useI18n } from '../../i18n/translations';
 import { Appointment, ServiceCategory, Job } from '../../types';
@@ -287,17 +288,7 @@ export const AppointmentsView: React.FC<{
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Device Type</label>
-                  <select
-                    value={deviceType}
-                    onChange={(e) => setDeviceType(e.target.value as ServiceCategory)}
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs font-semibold"
-                  >
-                    <option value="mobile">Mobile Phone</option>
-                    <option value="macbook">Apple MacBook</option>
-                    <option value="laptop">Windows Laptop</option>
-                    <option value="tablet">iPad / Tablet</option>
-                    <option value="electronics">Electronics</option>
-                  </select>
+                  <CategorySelect value={deviceType} onChange={(v) => setDeviceType(v as any)} className="w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs font-semibold" />
                 </div>
               </div>
 

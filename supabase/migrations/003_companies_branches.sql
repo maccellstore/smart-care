@@ -262,3 +262,9 @@ do $$ begin
   begin alter publication supabase_realtime add table public.branches; exception when duplicate_object then null; end;
   begin alter publication supabase_realtime add table public.invites; exception when duplicate_object then null; end;
 end $$;
+
+-- Any staff member may add brands / service categories for their own company
+drop policy if exists "settings catalog staff" on public.settings;
+create policy "settings catalog staff" on public.settings for all
+  using (key = 'catalog' and (public.is_super() or (public.is_staff() and org_id = public.my_org())))
+  with check (key = 'catalog' and (public.is_super() or (public.is_staff() and org_id = public.my_org())));

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { CategorySelect } from '../common/CatalogInputs';
 import { useApp } from '../../context/AppContext';
 import { useI18n, getStatusColor } from '../../i18n/translations';
 import { Job, JobStatus, ServiceCategory, Priority } from '../../types';
@@ -148,20 +149,7 @@ export const JobList: React.FC<{
       <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs">
         <div className="flex flex-wrap items-center gap-2 flex-1">
           {/* Category Dropdown */}
-          <select
-            value={categoryFilter}
-            onChange={(e) => setCategoryFilter(e.target.value as any)}
-            className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300 focus:outline-none focus:border-blue-500"
-          >
-            <option value="all">All Categories</option>
-            <option value="mobile">Mobile Phones</option>
-            <option value="macbook">MacBook & Apple</option>
-            <option value="laptop">Windows Laptops</option>
-            <option value="tablet">iPads & Tablets</option>
-            <option value="software">Software & OS</option>
-            <option value="accessories">Accessories</option>
-            <option value="electronics">Electronics</option>
-          </select>
+          <CategorySelect includeAll value={categoryFilter} onChange={(v) => setCategoryFilter(v as any)} className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300 focus:outline-none focus:border-blue-500" />
 
           {/* Priority Dropdown */}
           <select

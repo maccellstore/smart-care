@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { labelFor } from '../../lib/catalog';
 import { useApp } from '../../context/AppContext';
 import { useI18n, getStatusColor } from '../../i18n/translations';
 import { 
@@ -43,7 +44,8 @@ export const DashboardView: React.FC<{
     restockSparePart,
     notifications,
     setSelectedSearchNotification,
-    businessProfile
+    businessProfile,
+    categoryOptions
   } = useApp();
 
   const t = useI18n(language);
@@ -66,30 +68,18 @@ export const DashboardView: React.FC<{
   const detractors = feedbacks.filter(f => f.rating <= 3).length;
   const npsScore = feedbacks.length > 0 ? Math.round(((promoters - detractors) / feedbacks.length) * 100) : 0;
 
-  // Category counts
-  const categoryCounts: Record<string, number> = {
-    mobile: 0,
-    macbook: 0,
-    laptop: 0,
-    tablet: 0,
-    software: 0,
-    accessories: 0,
-    electronics: 0
-  };
-  jobs.forEach(j => {
-    if (categoryCounts[j.category] !== undefined) {
-      categoryCounts[j.category]++;
-    } else {
-      categoryCounts.electronics++;
-    }
-  });
-
+  // Category counts (built-in and shop-added categories)
+  const palette = ['#2563EB', '#7C3AED', '#14B8A6', '#F97316', '#EC4899', '#64748B'];
+  const counts = new Map<string, number>();
+  jobs.forEach(j => counts.set(j.category, (counts.get(j.category) || 0) + 1));
+  const labelOf = (v: string) => labelFor(v, categoryOptions);
+  let ranked = [...counts.entries()].sort((x, y) => y[1] - x[1]);
+  if (ranked.length === 0) ranked = categoryOptions.slice(0, 5).map(c => [c.value, 0] as [string, number]);
+  const top = ranked.slice(0, 5);
+  const rest = ranked.slice(5).reduce((sum, [, n]) => sum + n, 0);
   const categoryChartData = [
-    { category: 'MacBook', count: categoryCounts.macbook, color: '#7C3AED' },
-    { category: 'iPhone / Mobile', count: categoryCounts.mobile, color: '#2563EB' },
-    { category: 'Windows Laptop', count: categoryCounts.laptop, color: '#14B8A6' },
-    { category: 'iPad / Tablet', count: categoryCounts.tablet, color: '#F97316' },
-    { category: 'Electronics', count: (categoryCounts.electronics + categoryCounts.accessories + categoryCounts.software), color: '#EC4899' }
+    ...top.map(([v, n], i) => ({ category: labelOf(v), count: n, color: palette[i] })),
+    ...(rest > 0 ? [{ category: 'Others', count: rest, color: palette[5] }] : [])
   ];
 
   // Technician performance

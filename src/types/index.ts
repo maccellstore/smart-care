@@ -5,7 +5,11 @@ export type ServiceCategory =
   | 'tablet' 
   | 'software' 
   | 'accessories' 
-  | 'electronics';
+  | 'electronics'
+  | 'airpods'
+  | 'watch'
+  // categories added by the shop from the app (e.g. 'gaming-console')
+  | (string & {});
 
 export type JobStatus = 
   | 'received' 
