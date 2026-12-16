@@ -476,7 +476,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const res = await fetch('/api/gemini/search-diagnosis', {
         method: 'POST',
         headers: await apiHeaders(),
-        body: JSON.stringify(params)
+        body: JSON.stringify({ ...params, shopName: businessProfile.name })
       });
       const data = await res.json();
       if (data.notification) {

@@ -21,6 +21,10 @@ interface Tracked {
   dueDate?: string;
   customerName?: string;
   estimatedCost?: number;
+  shopName?: string;
+  shopPhone?: string;
+  shopAddress?: string;
+  branchName?: string;
 }
 
 export const PublicTrackView: React.FC = () => {
@@ -88,6 +92,7 @@ export const PublicTrackView: React.FC = () => {
 
         {result && (
           <div className="mt-5 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+            {result.shopName && <p className="text-xs font-bold text-blue-700">{result.shopName}{result.branchName && !result.branchName.includes(result.shopName) ? ` · ${result.branchName}` : ''}</p>}
             <p className="text-xs text-slate-500">{result.jobNumber}</p>
             <h2 className="text-base font-bold text-slate-900">{result.deviceBrand} {result.deviceModel}</h2>
             {result.customerName && <p className="text-xs text-slate-500 mt-0.5">Hi {result.customerName}</p>}
@@ -104,6 +109,12 @@ export const PublicTrackView: React.FC = () => {
                   </li>
                 ))}
               </ol>
+            )}
+            {(result.shopPhone || result.shopAddress) && (
+              <div className="mt-4 pt-3 border-t border-slate-100 text-xs text-slate-600 space-y-1">
+                {result.shopPhone && <a href={`tel:${result.shopPhone}`} className="block font-semibold text-blue-700">📞 {result.shopPhone}</a>}
+                {result.shopAddress && <p>📍 {result.shopAddress}</p>}
+              </div>
             )}
             {result.dueDate && result.status !== 'delivered' && (
               <p className="mt-4 text-xs text-slate-500">Expected: {result.dueDate}</p>

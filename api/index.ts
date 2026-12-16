@@ -135,13 +135,13 @@ function generateFallbackDiagnosis(deviceModel: string, issue: string) {
  * Uses Google Search Grounding to diagnose customer device issue and generate real-time notification
  */
 app.post('/api/gemini/search-diagnosis', async (req: Request, res: Response) => {
-  const { customerName, customerPhone, deviceModel, issue, category } = req.body;
+  const { customerName, customerPhone, deviceModel, issue, category, shopName } = req.body;
 
   if (!issue || !deviceModel) {
     return res.status(400).json({ error: 'deviceModel and issue are required' });
   }
 
-  const prompt = `You are the lead diagnostic engineer for "SmartCare Service Center", a premier multi-device repair facility in Kannur, Kerala, India specializing in Mobile, MacBook, Laptop, and Electronics repair.
+  const prompt = `You are the lead diagnostic engineer for "${String(shopName || 'our service center').slice(0, 80)}", a multi-device repair facility in Kerala, India specializing in Mobile, MacBook, Laptop, and Electronics repair.
 
 A customer has requested a live diagnostic search on Google for their device:
 - Customer Name: ${customerName || 'Customer'}
