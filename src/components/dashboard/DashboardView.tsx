@@ -295,7 +295,7 @@ export const DashboardView: React.FC<{
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-                  Live Customer Google Search Inquiries & Recalls
+                  AI Repair Diagnosis (Google + Gemini)
                 </h2>
                 <span className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
@@ -303,7 +303,7 @@ export const DashboardView: React.FC<{
                 </span>
               </div>
               <p className="text-[11px] text-slate-500">
-                Incoming diagnostic searches performed by customers via Google Search Grounding
+                Enter a device and its problem — AI searches Google for likely causes, repair steps and recalls. Recent searches appear here.
               </p>
             </div>
           </div>

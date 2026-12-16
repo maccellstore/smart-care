@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { buildStatusMessage, openWhatsApp } from '../../lib/whatsapp';
 import { CategorySelect, BrandInput } from '../common/CatalogInputs';
 import { useApp } from '../../context/AppContext';
 import { useI18n } from '../../i18n/translations';
@@ -39,7 +40,9 @@ export const NewJobModal: React.FC<{
     language,
     performGoogleSearchDiagnosis,
     addToast,
-    addCustomBrand
+    addCustomBrand,
+    businessProfile,
+    currentBranch
   } = useApp();
   const t = useI18n(language);
 
@@ -52,6 +55,7 @@ export const NewJobModal: React.FC<{
 
   const [category, setCategory] = useState<ServiceCategory>('mobile');
   const [deviceBrand, setDeviceBrand] = useState('');
+  const [sendWhatsApp, setSendWhatsApp] = useState(true);
   const [deviceModel, setDeviceModel] = useState(initialData?.deviceModel || '');
   const [serialOrImei, setSerialOrImei] = useState('');
   const [passcodePattern, setPasscodePattern] = useState('');
@@ -154,7 +158,7 @@ export const NewJobModal: React.FC<{
     const assignedTech = users.find(u => u.id === assignedTechnicianId);
     addCustomBrand(deviceBrand); // remember new brands for next time
 
-    createJob({
+    const created = createJob({
       customerId: targetCustId,
       customerName: customerName || 'Walk-in Client',
       customerPhone: customerPhone || '+91 99999 00000',
@@ -174,6 +178,10 @@ export const NewJobModal: React.FC<{
       assignedTechnicianId,
       assignedTechnicianName: assignedTech?.name
     });
+
+    if (sendWhatsApp && customerPhone.replace(/\D/g, '').length >= 10 && created) {
+      openWhatsApp(customerPhone, buildStatusMessage(created, businessProfile.name, currentBranch?.phone || businessProfile.phone));
+    }
 
     onClose();
   };
@@ -490,7 +498,11 @@ export const NewJobModal: React.FC<{
           </div>
 
           {/* Form Actions */}
-          <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-3">
+          <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-end gap-3">
+            <label className="mr-auto flex items-center gap-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+              <input type="checkbox" checked={sendWhatsApp} onChange={(e) => setSendWhatsApp(e.target.checked)} />
+              Send tracking link to customer on WhatsApp
+            </label>
             <button
               type="button"
               onClick={onClose}

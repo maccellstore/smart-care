@@ -1,4 +1,5 @@
 import React from 'react';
+import { trackingLink } from '../../lib/whatsapp';
 import { Job } from '../../types';
 import { BarcodeVisual, QRCodeVisual } from '../common/QRCodeBarcode';
 import { X, Printer } from 'lucide-react';
@@ -138,7 +139,7 @@ export const JobPrintModal: React.FC<{
           </div>
 
           <div className="flex flex-col items-center justify-center p-2 rounded-lg bg-slate-50 border border-slate-200 text-center">
-            <QRCodeVisual value={job.qrCodeData} size={84} />
+            <QRCodeVisual value={trackingLink(job)} size={84} />
             <span className="text-[9px] text-slate-500 font-bold mt-1">Scan for Live Status</span>
           </div>
         </div>

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { buildStatusMessage, openWhatsApp } from '../../lib/whatsapp';
 import { CategorySelect } from '../common/CatalogInputs';
 import { useApp } from '../../context/AppContext';
 import { useI18n, getStatusColor } from '../../i18n/translations';
@@ -38,7 +39,8 @@ export const JobList: React.FC<{
     setSearchQuery,
     addCustomerLog,
     addToast,
-    businessProfile
+    businessProfile,
+    currentBranch,
   } = useApp();
   const t = useI18n(language);
 
@@ -84,19 +86,18 @@ export const JobList: React.FC<{
   ];
 
   const handleSendWhatsApp = (job: Job) => {
-    const cleanPhone = job.customerPhone.replace(/\D/g, '');
-    const message = customMsg || `Hello ${job.customerName}, this is ${businessProfile.name} regarding your ${job.deviceBrand} ${job.deviceModel} (Job #${job.jobNumber}). Status is currently: ${job.status.toUpperCase().replace('_', ' ')}. Estimated balance due: ₹${(job.estimatedCost - job.advancePaid)}. Track live at: ${job.qrCodeData}`;
-    
-    // Log in customer history
+    const message = customMsg || buildStatusMessage(job, businessProfile.name, currentBranch?.phone || businessProfile.phone);
     addCustomerLog(job.customerId, 'whatsapp', message);
-    addToast(`WhatsApp alert queued for ${job.customerName}`, 'success');
-
-    // Open WhatsApp Web or App
-    const url = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`;
-    window.open(url, '_blank');
+    openWhatsApp(job.customerPhone, message);
     setShowWhatsAppModal(null);
     setCustomMsg('');
   };
+
+  const askToNotify = (job: Job) => {
+    setShowWhatsAppModal(job);
+    setCustomMsg(buildStatusMessage(job, businessProfile.name, currentBranch?.phone || businessProfile.phone));
+  };
+
 
   return (
     <div className="space-y-5 pb-12">
@@ -263,7 +264,11 @@ export const JobList: React.FC<{
                       <td className="py-3.5" onClick={(e) => e.stopPropagation()}>
                         <select
                           value={job.status}
-                          onChange={(e) => updateJobStatus(job.id, e.target.value as JobStatus)}
+                          onChange={(e) => {
+                            const next = e.target.value as JobStatus;
+                            updateJobStatus(job.id, next);
+                            if (next === 'ready' || next === 'delivered') askToNotify({ ...job, status: next });
+                          }}
                           className={`rounded-lg px-2 py-1 text-[11px] font-bold border transition cursor-pointer ${statusColors.badgeClass}`}
                         >
                           <option value="received">Received</option>
@@ -319,8 +324,7 @@ export const JobList: React.FC<{
                           {/* WhatsApp Customer Alert */}
                           <button
                             onClick={() => {
-                              setShowWhatsAppModal(job);
-                              setCustomMsg(`Hello ${job.customerName}, ${businessProfile.name} update: Your ${job.deviceBrand} ${job.deviceModel} (Job #${job.jobNumber}) is currently ${job.status.replace('_', ' ').toUpperCase()}. Expected delivery: ${job.dueDate}.`);
+                              askToNotify(job);
                             }}
                             className="p-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-300 hover:bg-emerald-100 transition"
                             title="Send WhatsApp Status Notification"
@@ -382,7 +386,7 @@ export const JobList: React.FC<{
                 className="w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 p-3 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500"
               />
               <p className="text-[10px] text-slate-400">
-                This triggers a direct WhatsApp deep-link and logs the event in the customer's communication history.
+                Opens WhatsApp with this message ready — just press Send. The customer can tap the link to see live status anytime.
               </p>
             </div>
 

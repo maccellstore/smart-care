@@ -26,13 +26,13 @@ interface Tracked {
 export const PublicTrackView: React.FC = () => {
   const params = new URLSearchParams(window.location.search);
   const [jobNumber, setJobNumber] = useState(params.get('job') || '');
-  const [last4, setLast4] = useState('');
+  const [last4, setLast4] = useState((params.get('p') || '').replace(/\D/g, '').slice(-4));
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Tracked | null>(null);
   const [notFound, setNotFound] = useState(false);
 
-  const search = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const search = async (e?: React.FormEvent) => {
+    e?.preventDefault();
     setBusy(true);
     setNotFound(false);
     setResult(null);
@@ -41,6 +41,11 @@ export const PublicTrackView: React.FC = () => {
     if (error || !data) setNotFound(true);
     else setResult(data as Tracked);
   };
+
+  React.useEffect(() => {
+    if (jobNumber && last4.length === 4) void search();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const idx = result ? STEPS.findIndex((s) => s.key === result.status) : -1;
 

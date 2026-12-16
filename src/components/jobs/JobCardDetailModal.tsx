@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { buildStatusMessage, openWhatsApp, trackingLink } from '../../lib/whatsapp';
 import { useApp } from '../../context/AppContext';
 import { useI18n, getStatusColor } from '../../i18n/translations';
 import { Job, JobStatus } from '../../types';
@@ -42,7 +43,8 @@ export const JobCardDetailModal: React.FC<{
     language,
     users,
     addToast,
-    businessProfile
+    businessProfile,
+    currentBranch
   } = useApp();
   const t = useI18n(language);
 
@@ -88,11 +90,11 @@ export const JobCardDetailModal: React.FC<{
   };
 
   const handleWhatsAppSend = () => {
-    const cleanPhone = job.customerPhone.replace(/\D/g, '');
-    const text = `${businessProfile.name} update for ${job.customerName}: Your ${job.deviceBrand} ${job.deviceModel} (Job #${job.jobNumber}) is currently ${job.status.replace('_', ' ').toUpperCase()}. Estimated balance: ₹${balance}. View live progress: ${job.qrCodeData}`;
+    const text = buildStatusMessage(job, businessProfile.name, currentBranch?.phone || businessProfile.phone);
     addCustomerLog(job.customerId, 'whatsapp', text);
-    window.open(`https://wa.me/${cleanPhone}?text=${encodeURIComponent(text)}`, '_blank');
+    openWhatsApp(job.customerPhone, text);
   };
+
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto animate-fade-in">
@@ -372,7 +374,7 @@ export const JobCardDetailModal: React.FC<{
                 <BarcodeVisual value={job.jobNumber} width={190} height={42} />
 
                 <div className="pt-2">
-                  <QRCodeVisual value={job.qrCodeData} size={110} />
+                  <QRCodeVisual value={trackingLink(job)} size={110} />
                 </div>
 
                 <p className="text-[10px] text-slate-400">
