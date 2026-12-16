@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { PaymentModePicker } from '../common/PaymentModePicker';
 import { useApp } from '../../context/AppContext';
 import { useI18n, getStatusColor } from '../../i18n/translations';
 import { Job, CustomerCallLog, PaymentMode } from '../../types';
@@ -61,7 +62,7 @@ export const ReceptionistDeskView: React.FC<{
 
   // Handover form state
   const [collectedAmount, setCollectedAmount] = useState<number>(0);
-  const [paymentMode, setPaymentMode] = useState<PaymentMode>('upi');
+  const [paymentMode, setPaymentMode] = useState<PaymentMode>('cash');
   const [deliveryNotes, setDeliveryNotes] = useState('Collected by customer in person. Device tested and working.');
 
   // Finished jobs: ready for pickup or delivered
@@ -134,7 +135,7 @@ export const ReceptionistDeskView: React.FC<{
     setSelectedJobForDelivery(job);
     const balance = Math.max(0, (job.finalCost || job.estimatedCost) - job.advancePaid);
     setCollectedAmount(balance);
-    setPaymentMode('upi');
+    setPaymentMode('cash');
     setDeliveryNotes(`Handed over ${job.deviceBrand} ${job.deviceModel} to ${job.customerName}. Complete demo given.`);
   };
 
@@ -738,21 +739,7 @@ export const ReceptionistDeskView: React.FC<{
                 />
               </div>
 
-              <div>
-                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Payment Mode *
-                </label>
-                <select
-                  value={paymentMode}
-                  onChange={(e) => setPaymentMode(e.target.value as PaymentMode)}
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs font-semibold focus:outline-none focus:border-purple-500"
-                >
-                  <option value="upi">UPI (GPay / PhonePe / Paytm)</option>
-                  <option value="cash">Cash Counter</option>
-                  <option value="card">Debit / Credit Card POS</option>
-                  <option value="bank_transfer">Direct Bank Transfer</option>
-                </select>
-              </div>
+              <div className="sm:col-span-2"><PaymentModePicker value={paymentMode} onChange={setPaymentMode} label="Payment method *" /></div>
 
               <div>
                 <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">

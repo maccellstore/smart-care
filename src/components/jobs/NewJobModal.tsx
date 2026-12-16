@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { PaymentModePicker } from '../common/PaymentModePicker';
+import type { PaymentMode } from '../../types';
 import { PhotoCapture, StoredImage } from '../common/PhotoKit';
 import { buildStatusMessage, openWhatsApp } from '../../lib/whatsapp';
 import { CategorySelect, BrandInput } from '../common/CatalogInputs';
@@ -67,8 +69,9 @@ export const NewJobModal: React.FC<{
   const [issueDescription, setIssueDescription] = useState(initialData?.issue || '');
   const [physicalCondition, setPhysicalCondition] = useState('Normal wear and tear. Minor scratches.');
   const [priority, setPriority] = useState<Priority>('normal');
-  const [estimatedCost, setEstimatedCost] = useState<number>(3500);
-  const [advancePaid, setAdvancePaid] = useState<number>(1000);
+  const [estimatedCost, setEstimatedCost] = useState<number>(0);
+  const [advancePaid, setAdvancePaid] = useState<number>(0);
+  const [advanceMode, setAdvanceMode] = useState<PaymentMode>('cash');
   const [dueDate, setDueDate] = useState<string>(() => {
     const d = new Date();
     d.setDate(d.getDate() + 2);
@@ -179,6 +182,7 @@ export const NewJobModal: React.FC<{
       status: 'received',
       estimatedCost: Number(estimatedCost) || 0,
       advancePaid: Number(advancePaid) || 0,
+      advanceMode,
       dueDate,
       assignedTechnicianId,
       assignedTechnicianName: assignedTech?.name,
@@ -518,6 +522,12 @@ export const NewJobModal: React.FC<{
                   className="w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs font-bold font-mono text-emerald-600 focus:outline-none focus:border-emerald-500"
                 />
               </div>
+
+              {Number(advancePaid) > 0 && (
+                <div className="sm:col-span-full">
+                  <PaymentModePicker value={advanceMode} onChange={setAdvanceMode} label="Advance paid by" />
+                </div>
+              )}
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">

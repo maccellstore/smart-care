@@ -20,6 +20,7 @@ import { InventoryView } from './components/inventory/InventoryView';
 import { TechnicianSparesView } from './components/technicians/TechnicianSparesView';
 import { ReceptionistDeskView } from './components/receptionist/ReceptionistDeskView';
 import { BillingView } from './components/billing/BillingView';
+import { PurchasesView } from './components/purchases/PurchasesView';
 import { AppointmentsView } from './components/appointments/AppointmentsView';
 import { FeedbackView } from './components/feedback/FeedbackView';
 import { ReportsView } from './components/reports/ReportsView';
@@ -30,10 +31,10 @@ import { Job } from './types';
 import { CheckCircle2, AlertCircle, Info, X, Lock } from 'lucide-react';
 
 const ROLE_ALLOWED_TABS: Record<string, string[]> = {
-  admin: ['dashboard', 'jobs', 'receptionist', 'customers', 'inventory', 'technicians', 'billing', 'appointments', 'feedback', 'reports', 'google-sync', 'settings', 'customer-portal'],
-  manager: ['dashboard', 'jobs', 'receptionist', 'customers', 'inventory', 'technicians', 'billing', 'appointments', 'feedback', 'reports', 'settings', 'customer-portal'],
+  admin: ['dashboard', 'jobs', 'receptionist', 'customers', 'inventory', 'technicians', 'billing', 'purchases', 'appointments', 'feedback', 'reports', 'google-sync', 'settings', 'customer-portal'],
+  manager: ['dashboard', 'jobs', 'receptionist', 'customers', 'inventory', 'technicians', 'billing', 'purchases', 'appointments', 'feedback', 'reports', 'settings', 'customer-portal'],
   technician: ['jobs', 'inventory', 'technicians', 'appointments'],
-  receptionist: ['receptionist', 'jobs', 'customers', 'appointments', 'billing', 'feedback'],
+  receptionist: ['receptionist', 'jobs', 'customers', 'appointments', 'billing', 'purchases', 'feedback'],
   customer: ['customer-portal']
 };
 
@@ -145,6 +146,7 @@ const AppContent: React.FC = () => {
               )}
 
               {activeTab === 'billing' && <BillingView onSelectJob={handleSelectJob} />}
+              {activeTab === 'purchases' && <PurchasesView />}
 
               {activeTab === 'appointments' && (
                 <AppointmentsView onSelectJob={handleSelectJob} />

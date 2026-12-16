@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { labelFor } from '../../lib/catalog';
 import { useApp } from '../../context/AppContext';
+import { MoneyPanel } from './MoneyPanel';
 import { useI18n, getStatusColor } from '../../i18n/translations';
 import { 
   RevenueAreaChart, 
@@ -166,6 +167,8 @@ export const DashboardView: React.FC<{
           </div>
         </div>
       </div>
+
+      <MoneyPanel />
 
       {/* KPI Cards Grid */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">

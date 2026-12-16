@@ -128,6 +128,8 @@ export interface Job {
   technicianNotes?: string;
   /** What the customer said / anything to remember at drop-off (printed on the job sheet) */
   intakeNotes?: string;
+  /** How the advance was paid (Cash / GPay / Transfer…) */
+  advanceMode?: PaymentMode;
   /** Running notepad: every saved note keeps who wrote it and when */
   notes?: JobNote[];
   physicalCondition: string; // scratches, dents, liquid indicators
@@ -190,7 +192,51 @@ export interface TechnicianSpareLedgerItem {
   handoverOfficer: string;
 }
 
-export type PaymentMode = 'cash' | 'upi' | 'card' | 'net_banking' | 'credit';
+export type PaymentMode = 'cash' | 'gpay' | 'upi' | 'bank_transfer' | 'card' | 'net_banking' | 'credit';
+
+/** Every rupee received from a customer (advance, bill payment, balance at delivery). */
+export interface Payment {
+  id: string;
+  date: string; // YYYY-MM-DD (local)
+  time: string; // HH:MM
+  amount: number;
+  mode: PaymentMode;
+  kind: 'advance' | 'invoice' | 'delivery' | 'other';
+  customerName: string;
+  jobId?: string;
+  jobNumber?: string;
+  invoiceId?: string;
+  invoiceNumber?: string;
+  note?: string;
+  receivedBy: string;
+}
+
+export interface PurchaseItem {
+  partId?: string; // linked spare part (stock is increased)
+  addToStock?: boolean; // new item: create it in the spare parts list
+  name: string;
+  qty: number;
+  unitCost: number;
+}
+
+/** Spare parts / stock bought from a supplier, or another shop expense. */
+export interface Purchase {
+  id: string;
+  purchaseNumber: string; // PUR-2026-001
+  date: string; // YYYY-MM-DD
+  supplierName: string;
+  supplierPhone?: string;
+  billNumber?: string;
+  category: 'spares' | 'accessories' | 'tools' | 'other';
+  items: PurchaseItem[];
+  total: number;
+  paidAmount: number;
+  balanceDue: number;
+  paymentMode: PaymentMode;
+  payments: { date: string; amount: number; mode: PaymentMode; by: string }[];
+  notes?: string;
+  createdBy: string;
+}
 
 export interface InvoiceItem {
   description: string;

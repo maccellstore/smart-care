@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { PaymentModePicker } from '../common/PaymentModePicker';
+import { modeLabel } from '../../lib/money';
 import { useApp } from '../../context/AppContext';
 import { useI18n } from '../../i18n/translations';
 import { Invoice, PaymentMode, InvoiceItem, Job } from '../../types';
@@ -30,7 +32,7 @@ export const BillingView: React.FC<{
   // Form states for new invoice
   const [selectedJobId, setSelectedJobId] = useState<string>(jobs[0]?.id || '');
   const [laborCharge, setLaborCharge] = useState(1500);
-  const [selectedPaymentMode, setSelectedPaymentMode] = useState<PaymentMode>('upi');
+  const [selectedPaymentMode, setSelectedPaymentMode] = useState<PaymentMode>('cash');
   const [paidNow, setPaidNow] = useState(1500);
 
   // Financial summary
@@ -228,7 +230,7 @@ export const BillingView: React.FC<{
 
                   <td className="py-3.5">
                     <span className="font-mono uppercase font-bold text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                      {inv.paymentMode}
+                      {modeLabel(inv.paymentMode)}
                     </span>
                   </td>
 
@@ -338,7 +340,7 @@ export const BillingView: React.FC<{
               </div>
               <div className="text-right space-y-1">
                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Payment Information</span>
-                <div>Mode: <strong className="uppercase font-mono">{selectedInvoice.paymentMode}</strong></div>
+                <div>Mode: <strong>{modeLabel(selectedInvoice.paymentMode)}</strong></div>
                 <div>Status: <strong className="uppercase text-emerald-700">{selectedInvoice.paymentStatus}</strong></div>
               </div>
             </div>
@@ -459,21 +461,7 @@ export const BillingView: React.FC<{
               </div>
 
               <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Payment Mode
-                  </label>
-                  <select
-                    value={selectedPaymentMode}
-                    onChange={(e) => setSelectedPaymentMode(e.target.value as PaymentMode)}
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs font-semibold"
-                  >
-                    <option value="upi">UPI / QR Code</option>
-                    <option value="cash">Cash Counter</option>
-                    <option value="card">Credit / Debit Card</option>
-                    <option value="net_banking">NEFT / NetBanking</option>
-                  </select>
-                </div>
+                <div className="col-span-2"><PaymentModePicker value={selectedPaymentMode} onChange={setSelectedPaymentMode} /></div>
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">

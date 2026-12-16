@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useRef } from 'r
 import { useAuth } from './AuthContext';
 import { useCloudCollection, useCloudSetting, setCloudErrorHandler } from '../lib/cloudSync';
 import { supabase } from '../lib/supabase';
+import { localDate, localTime } from '../lib/money';
 import { BUILTIN_CATEGORIES, BUILTIN_BRANDS, EMPTY_CATALOG, Catalog, CategoryOption, slugify } from '../lib/catalog';
 
 const apiHeaders = async (): Promise<Record<string, string>> => {
@@ -14,7 +15,9 @@ import {
   Customer, 
   SparePart, 
   TechnicianSpareLedgerItem, 
-  Invoice, 
+  Invoice,
+  Payment,
+  Purchase,
   Appointment, 
   CustomerFeedback, 
   GoogleSyncConfig, 
@@ -48,6 +51,7 @@ import {
 } from '../data/initialData';
 
 export type NavTab = 
+  | 'purchases'
   | 'dashboard' 
   | 'jobs' 
   | 'customers' 
@@ -156,6 +160,11 @@ interface AppContextType {
   addCustomCategory: (label: string) => string;
   addCustomBrand: (name: string) => void;
   addJobNote: (jobId: string, text: string, kind?: 'intake' | 'technician' | 'front_desk') => void;
+  payments: Payment[];
+  purchases: Purchase[];
+  recordPayment: (p: Omit<Payment, 'id' | 'date' | 'time' | 'receivedBy'> & { date?: string }) => void;
+  addPurchase: (p: Omit<Purchase, 'id' | 'purchaseNumber' | 'balanceDue' | 'payments' | 'createdBy' | 'total'>) => Purchase;
+  payPurchaseDue: (purchaseId: string, amount: number, mode: Payment['mode']) => void;
 }
 
 export interface BusinessProfile {
@@ -316,6 +325,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [appointments, setAppointments] = useCloudCollection<Appointment>('appointments', scope);
   const [feedbacks, setFeedbacks] = useCloudCollection<CustomerFeedback>('feedbacks', scope);
   const [activityLogs, setActivityLogs] = useCloudCollection<ActivityLog>('activity_logs', scope);
+  const [payments, setPayments] = useCloudCollection<Payment>('payments', scope);
+  const [purchases, setPurchases] = useCloudCollection<Purchase>('purchases', scope);
   const [googleSyncConfig, setGoogleSyncConfig] = useCloudSetting<GoogleSyncConfig>('google_sync', initialGoogleSyncConfig, scope?.orgId ?? null, signedIn);
   const [businessProfile, setBusinessProfile] = useCloudSetting<BusinessProfile>('business', { ...DEFAULT_BUSINESS, name: orgName === 'Maccell' ? 'Maccell Store' : orgName, address: orgName === 'Maccell' ? DEFAULT_BUSINESS.address : '' }, scope?.orgId ?? null, isRealAdmin || profile?.role === 'manager');
   const cloudReady = signedIn && jobsLoaded && usersLoaded;
@@ -643,6 +654,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const inv = invoices.find(i => i.jobId === jobId);
       if (inv) {
         recordInvoicePayment(inv.id, paymentCollected, paymentMode);
+      } else {
+        recordPayment({
+          amount: paymentCollected,
+          mode: paymentMode,
+          kind: 'delivery',
+          customerName: job.customerName,
+          jobId: job.id,
+          jobNumber: job.jobNumber
+        });
+        setJobs(prev => prev.map(j => (j.id === jobId ? { ...j, advancePaid: (j.advancePaid || 0) + paymentCollected } : j)));
       }
     }
 
@@ -683,6 +704,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     setJobs(prev => [newJob, ...prev]);
     logActivity('New Job Created', `Job ${jobNumber} for ${newJob.customerName} (${newJob.deviceBrand} ${newJob.deviceModel})`, 'job');
+    if (newJob.advancePaid > 0) {
+      recordPayment({
+        amount: newJob.advancePaid,
+        mode: newJob.advanceMode || 'cash',
+        kind: 'advance',
+        customerName: newJob.customerName,
+        jobId: newJob.id,
+        jobNumber: newJob.jobNumber
+      });
+    }
     addToast(`Job Card ${jobNumber} successfully registered!`, 'success');
     return newJob;
   };
@@ -1043,21 +1074,147 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     addToast('Spare part flagged as missing/disputed', 'warning');
   };
 
+  // ---- Money in: one ledger row per amount received ----
+  const recordPayment = (p: Omit<Payment, 'id' | 'date' | 'time' | 'receivedBy'> & { date?: string }) => {
+    if (!p.amount || p.amount <= 0) return;
+    const row: Payment = {
+      ...p,
+      id: 'pay-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+      date: p.date || localDate(),
+      time: localTime(),
+      receivedBy: currentUser.name
+    };
+    setPayments(prev => [row, ...prev]);
+  };
+
+  // ---- Money out: spare parts / stock purchases ----
+  const addPurchase = (input: Omit<Purchase, 'id' | 'purchaseNumber' | 'balanceDue' | 'payments' | 'createdBy' | 'total'>) => {
+    const year = (input.date || localDate()).slice(0, 4);
+    const prefix = `PUR-${currentBranch?.code || 'SC'}-${year}-`;
+    const max = purchases.reduce((m, x) => {
+      if (!x.purchaseNumber?.startsWith(prefix)) return m;
+      const n = parseInt(x.purchaseNumber.slice(prefix.length), 10);
+      return Number.isFinite(n) && n > m ? n : m;
+    }, 0);
+    // brand-new items marked "add to stock" become spare parts first
+    const today0 = input.date || localDate();
+    const createdParts: SparePart[] = [];
+    input = {
+      ...input,
+      items: input.items.map((it, i) => {
+        if (it.partId || !it.addToStock || !it.name.trim()) return it;
+        const part: SparePart = {
+          id: 'part-' + Date.now() + '-' + i,
+          name: it.name.trim(),
+          category: 'mobile',
+          brand: '',
+          compatibleModels: [],
+          partNumber: '',
+          purchasePrice: Number(it.unitCost) || 0,
+          sellingPrice: Math.round((Number(it.unitCost) || 0) * 1.3),
+          quantity: 0,
+          minStockThreshold: 2,
+          locationRack: '',
+          supplierName: input.supplierName,
+          supplierContact: input.supplierPhone || '',
+          lastRestocked: today0
+        };
+        createdParts.push(part);
+        return { ...it, partId: part.id };
+      })
+    };
+    if (createdParts.length) setSpareParts(prev => [...createdParts, ...prev]);
+    const total = Math.round(input.items.reduce((sum, it) => sum + (Number(it.qty) || 0) * (Number(it.unitCost) || 0), 0));
+    const paid = Math.min(total, Math.max(0, Number(input.paidAmount) || 0));
+    const purchase: Purchase = {
+      ...input,
+      id: 'pur-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+      purchaseNumber: `${prefix}${String(max + 1).padStart(3, '0')}`,
+      total,
+      paidAmount: paid,
+      balanceDue: total - paid,
+      payments: paid > 0 ? [{ date: input.date, amount: paid, mode: input.paymentMode, by: currentUser.name }] : [],
+      createdBy: currentUser.name
+    };
+    setPurchases(prev => [purchase, ...prev]);
+
+    // stock goes up for every linked spare part
+    const today = input.date || localDate();
+    setSpareParts(prev => prev.map(part => {
+      const lines = input.items.filter(it => it.partId === part.id);
+      if (lines.length === 0) return part;
+      const qty = lines.reduce((q, it) => q + (Number(it.qty) || 0), 0);
+      const last = lines[lines.length - 1];
+      return {
+        ...part,
+        quantity: part.quantity + qty,
+        purchasePrice: Number(last.unitCost) || part.purchasePrice,
+        supplierName: input.supplierName || part.supplierName,
+        supplierContact: input.supplierPhone || part.supplierContact,
+        lastRestocked: today
+      };
+    }));
+    logActivity('Purchase Added', `${purchase.purchaseNumber}: ₹${total} from ${input.supplierName}`, 'inventory');
+    addToast(`Purchase ${purchase.purchaseNumber} saved (₹${total})`, 'success');
+    return purchase;
+  };
+
+  const payPurchaseDue = (purchaseId: string, amount: number, mode: Payment['mode']) => {
+    setPurchases(prev => prev.map(x => {
+      if (x.id !== purchaseId) return x;
+      const amt = Math.min(x.balanceDue, Math.max(0, amount));
+      if (amt <= 0) return x;
+      return {
+        ...x,
+        paidAmount: x.paidAmount + amt,
+        balanceDue: x.balanceDue - amt,
+        payments: [...(x.payments || []), { date: localDate(), amount: amt, mode, by: currentUser.name }]
+      };
+    }));
+    addToast('Supplier payment recorded', 'success');
+  };
+
   // Invoicing Actions
   const createInvoice = (invInput: Omit<Invoice, 'id' | 'invoiceNumber' | 'date'>) => {
-    const invCount = invoices.length + 842;
-    const invoiceNumber = `INV-2026-${String(invCount).padStart(4, '0')}`;
-    const today = new Date().toISOString().substring(0, 10);
+    const today = localDate();
+    const invPrefix = `INV-${currentBranch?.code || 'SC'}-${today.slice(0, 4)}-`;
+    const invMax = invoices.reduce((m, x) => {
+      if (!x.invoiceNumber?.startsWith(invPrefix)) return m;
+      const n = parseInt(x.invoiceNumber.slice(invPrefix.length), 10);
+      return Number.isFinite(n) && n > m ? n : m;
+    }, 0);
+    const invoiceNumber = `${invPrefix}${String(invMax + 1).padStart(4, '0')}`;
+    // money taken as advance at intake is already in the ledger; only the new amount is recorded now
+    const linkedJob = jobs.find(j => j.id === invInput.jobId);
+    const advance = linkedJob?.advancePaid || 0;
+    const paidNow = Math.max(0, invInput.paidAmount);
+    const paidTotal = Math.min(invInput.totalAmount, paidNow + advance);
+    const balance = Math.max(0, invInput.totalAmount - paidTotal);
+    invInput = {
+      ...invInput,
+      paidAmount: paidTotal,
+      balanceDue: balance,
+      paymentStatus: balance === 0 ? 'paid' : paidTotal > 0 ? 'partial' : 'unpaid'
+    };
 
     const newInv: Invoice = {
       ...invInput,
       id: 'inv-' + Date.now(),
       invoiceNumber,
-      date: today,
-      driveFileId: `DRIVE_INV_${invoiceNumber}_PDF`
+      date: today
     };
 
     setInvoices(prev => [newInv, ...prev]);
+    recordPayment({
+      amount: paidNow,
+      mode: invInput.paymentMode,
+      kind: 'invoice',
+      customerName: newInv.customerName,
+      jobId: newInv.jobId,
+      jobNumber: newInv.jobNumber,
+      invoiceId: newInv.id,
+      invoiceNumber
+    });
 
     // Update customer total spent
     setCustomers(prev => prev.map(c => {
@@ -1072,11 +1229,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }));
 
     logActivity('Invoice Generated', `Generated GST Invoice ${invoiceNumber} for ${newInv.customerName} (₹${newInv.totalAmount})`, 'invoice');
-    addToast(`GST Invoice ${invoiceNumber} created & synced!`, 'success');
+    addToast(`Invoice ${invoiceNumber} created`, 'success');
     return newInv;
   };
 
   const recordInvoicePayment = (invoiceId: string, amount: number, mode: PaymentMode) => {
+    const target = invoices.find(i => i.id === invoiceId);
+    if (target && amount > 0) {
+      recordPayment({
+        amount,
+        mode,
+        kind: 'invoice',
+        customerName: target.customerName,
+        jobId: target.jobId,
+        jobNumber: target.jobNumber,
+        invoiceId: target.id,
+        invoiceNumber: target.invoiceNumber
+      });
+    }
     setInvoices(prev => prev.map(inv => {
       if (inv.id === invoiceId) {
         const newPaid = inv.paidAmount + amount;
@@ -1415,7 +1585,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         brandOptions,
         addCustomCategory,
         addCustomBrand,
-        addJobNote
+        addJobNote,
+        payments,
+        purchases,
+        recordPayment,
+        addPurchase,
+        payPurchaseDue
       }}
     >
       {children}

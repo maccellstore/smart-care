@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useApp, NavTab } from '../../context/AppContext';
 import { useI18n } from '../../i18n/translations';
-import { 
+import {
+  ShoppingCart,
   LayoutDashboard, 
   Wrench, 
   Users, 
@@ -95,6 +96,12 @@ export const Sidebar: React.FC<{ isOpen: boolean; onClose: () => void }> = ({ is
       id: 'billing',
       label: t('navBilling'),
       icon: <Receipt className="w-4 h-4 text-orange-500" />,
+      roles: ['admin', 'manager', 'receptionist']
+    },
+    {
+      id: 'purchases',
+      label: language === 'ml' ? 'പർച്ചേസ്' : 'Purchases',
+      icon: <ShoppingCart className="w-4 h-4 text-amber-600" />,
       roles: ['admin', 'manager', 'receptionist']
     },
     {
