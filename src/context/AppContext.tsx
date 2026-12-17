@@ -187,7 +187,7 @@ export interface BusinessProfile {
 }
 
 export const DEFAULT_BUSINESS: BusinessProfile = {
-  name: 'Maccell Store',
+  name: 'Maccell Service',
   phone: '',
   email: '',
   address: 'Kannur, Kerala',
@@ -335,7 +335,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [payments, setPayments] = useCloudCollection<Payment>('payments', scope);
   const [purchases, setPurchases] = useCloudCollection<Purchase>('purchases', scope);
   const [googleSyncConfig, setGoogleSyncConfig] = useCloudSetting<GoogleSyncConfig>('google_sync', initialGoogleSyncConfig, scope?.orgId ?? null, signedIn);
-  const [businessProfile, setBusinessProfile] = useCloudSetting<BusinessProfile>('business', { ...DEFAULT_BUSINESS, name: orgName === 'Maccell' ? 'Maccell Store' : orgName, address: orgName === 'Maccell' ? DEFAULT_BUSINESS.address : '' }, scope?.orgId ?? null, isRealAdmin || profile?.role === 'manager');
+  const [businessProfile, setBusinessProfile] = useCloudSetting<BusinessProfile>('business', { ...DEFAULT_BUSINESS, name: orgName === 'Maccell' ? 'Maccell Service' : orgName, address: orgName === 'Maccell' ? DEFAULT_BUSINESS.address : '' }, scope?.orgId ?? null, isRealAdmin || profile?.role === 'manager');
   const cloudReady = signedIn && jobsLoaded && usersLoaded;
 
   // Brands and service categories the shop added itself (shared by the whole company)
