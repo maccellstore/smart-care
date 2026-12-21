@@ -115,6 +115,8 @@ interface AppContextType {
   addTechnician: (tech: Omit<User, 'id'>) => User;
   updateTechnician: (id: string, updates: Partial<User>) => void;
   deleteTechnician: (id: string) => void;
+  /** Take a staff member (any role) off the staff list by email; used from Settings > Staff accounts */
+  removeStaffByEmail: (email: string) => boolean;
   addCallLog: (log: Omit<CustomerCallLog, 'id' | 'date' | 'time'>) => CustomerCallLog;
   deliverJob: (jobId: string, paymentCollected?: number, paymentMode?: PaymentMode, notes?: string) => void;
   createJob: (job: Omit<Job, 'id' | 'jobNumber' | 'qrCodeData' | 'receivedDate' | 'statusHistory' | 'photos' | 'partsUsed'>) => Job;
@@ -158,7 +160,7 @@ interface AppContextType {
   adminResetAllData: (mode?: 'demo' | 'wipe', adminPassword?: string, options?: { wipeInventory?: boolean }) => boolean;
   businessProfile: BusinessProfile;
   updateBusinessProfile: (updates: Partial<BusinessProfile>) => void;
-  ensureStaffMember: (info: { email: string; name: string; phone?: string; role: UserRole; branchId?: string | null }) => void;
+  ensureStaffMember: (info: { email: string; name: string; phone?: string; role: UserRole; branchId?: string | null; reactivate?: boolean }) => void;
   isRealAdmin: boolean;
   cloudReady: boolean;
   currentBranch?: import('../lib/supabase').Branch;
@@ -372,10 +374,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // Make sure every signed-in staff member appears in the staff / technician directory
-  const ensureStaffMember = (info: { email: string; name: string; phone?: string; role: UserRole; branchId?: string | null }) => {
+  const ensureStaffMember = (info: { email: string; name: string; phone?: string; role: UserRole; branchId?: string | null; reactivate?: boolean }) => {
     setUsers(prev => {
       const existing = prev.find(u => (u.email || '').toLowerCase() === info.email.toLowerCase());
+      // Someone the admin removed stays removed; only the admin giving them access again (Settings) brings them back
+      if (existing && existing.status === 'removed' && !info.reactivate) return prev;
       if (existing) {
+        if (existing.status === 'removed') {
+          return prev.map(u => (u.id === existing.id ? ({ ...u, role: info.role, status: 'active', removedAt: undefined, ...(info.branchId ? { branchId: info.branchId } : {}) } as User) : u));
+        }
         const sameBranch = !info.branchId || (existing as any).branchId === info.branchId;
         return existing.role === info.role && sameBranch ? prev : prev.map(u => (u.id === existing.id ? ({ ...u, role: info.role, status: 'active', ...(info.branchId ? { branchId: info.branchId } : {}) } as User) : u));
       }
@@ -613,17 +620,80 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     addToast('Technician details updated successfully', 'success');
   };
 
-  const deleteTechnician = (id: string) => {
-    const tech = users.find(u => u.id === id);
-    setUsers(prev => prev.filter(u => u.id !== id));
-    // Gracefully unassign active jobs so customer tickets are not orphaned
-    setJobs(prev => prev.map(job => 
-      job.assignedTechnicianId === id 
-        ? { ...job, assignedTechnicianId: undefined, assignedTechnicianName: undefined } 
+  /** Block the person's login (admin only). Returns true when their login was found and blocked. */
+  const disableStaffLogin = async (email: string): Promise<boolean> => {
+    if (!email || !isRealAdmin) return false;
+    try {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('id, role, org_id, branch_id')
+        .ilike('email', email)
+        .limit(1);
+      if (error) throw error;
+      const p = (data || [])[0] as { id: string; role: string; org_id: string | null; branch_id: string | null } | undefined;
+      if (!p) return false;
+      if (p.id === profile?.id) {
+        addToast('You cannot block your own login.', 'warning');
+        return false;
+      }
+      if (p.role === 'disabled') return true;
+      const { error: rpcError } = await supabase.rpc('set_staff_access', {
+        p_user: p.id,
+        p_role: 'disabled',
+        p_org: p.org_id || scope?.orgId || null,
+        p_branch: p.branch_id || null
+      });
+      if (rpcError) throw rpcError;
+      return true;
+    } catch (e: any) {
+      addToast(`Removed from the staff list, but the login could not be blocked: ${e?.message || e}. Block it in Settings > Staff accounts.`, 'error');
+      return false;
+    }
+  };
+
+  /** Take someone off the staff list. The record is kept (marked removed) so old job cards keep their name. */
+  const removeStaffMember = (id: string) => {
+    const person = users.find(u => u.id === id);
+    if (!person) return;
+    if (profile && (person.email || '').toLowerCase() === profile.email.toLowerCase()) {
+      addToast('You cannot remove yourself.', 'warning');
+      return;
+    }
+    setUsers(prev => prev.map(u => (u.id === id ? ({ ...u, status: 'removed', removedAt: new Date().toISOString() } as User) : u)));
+    // Unfinished jobs go back to the queue; delivered/cancelled jobs keep the technician's name
+    setJobs(prev => prev.map(job =>
+      job.assignedTechnicianId === id && job.status !== 'delivered' && job.status !== 'cancelled'
+        ? { ...job, assignedTechnicianId: undefined, assignedTechnicianName: undefined }
         : job
     ));
-    logActivity('Technician Removed', `Removed technician: ${tech?.name || id}`, 'technician');
-    addToast(`Technician ${tech?.name || ''} has been removed. Any assigned tickets returned to queue.`, 'info');
+    logActivity('Staff Removed', `Removed staff member: ${person.name}`, 'technician');
+    if (person.email && isRealAdmin) {
+      void disableStaffLogin(person.email).then((blocked) => {
+        addToast(
+          blocked
+            ? `${person.name} has been removed and their login is blocked. Unfinished jobs went back to the queue.`
+            : `${person.name} has been removed. Unfinished jobs went back to the queue.`,
+          'info'
+        );
+      });
+    } else {
+      addToast(
+        person.email && !isRealAdmin
+          ? `${person.name} has been removed. Ask the admin to block their login in Settings > Staff accounts.`
+          : `${person.name} has been removed. Unfinished jobs went back to the queue.`,
+        'info'
+      );
+    }
+  };
+
+  const deleteTechnician = (id: string) => removeStaffMember(id);
+
+  /** Returns true when a staff-list entry was found and removed */
+  const removeStaffByEmail = (email: string): boolean => {
+    const person = users.find(u => (u.email || '').toLowerCase() === email.toLowerCase() && u.status !== 'removed');
+    if (!person) return false;
+    removeStaffMember(person.id);
+    return true;
   };
 
   // Customer Communication / Receptionist Actions
@@ -1606,6 +1676,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         addTechnician,
         updateTechnician,
         deleteTechnician,
+        removeStaffByEmail,
         addCallLog,
         deliverJob,
         addToast,

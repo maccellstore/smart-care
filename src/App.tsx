@@ -82,6 +82,7 @@ const AppContent: React.FC = () => {
         <Navbar 
           onOpenNewJob={() => setIsNewJobOpen(true)} 
           onPreloadJob={handlePreloadJob}
+          onSelectJob={handleSelectJob}
         />
 
         {/* Page Content Body */}

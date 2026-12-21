@@ -84,7 +84,7 @@ export const DashboardView: React.FC<{
   ];
 
   // Technician performance
-  const techUsers = users.filter(u => u.role === 'technician');
+  const techUsers = users.filter(u => u.role === 'technician' && u.status !== 'removed');
   const techPerformanceData = techUsers.map(tech => {
     const techJobs = jobs.filter(j => j.assignedTechnicianId === tech.id);
     const completed = techJobs.filter(j => j.status === 'ready' || j.status === 'delivered').length;

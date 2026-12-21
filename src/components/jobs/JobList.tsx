@@ -25,6 +25,7 @@ import {
   UserCheck
 } from 'lucide-react';
 import { EditJobCustomerModal } from './EditJobCustomerModal';
+import { jobMatchesQuery, jobInDateRange, presetRange, DatePreset } from '../../lib/jobSearch';
 
 export const JobList: React.FC<{
   onSelectJob: (job: Job) => void;
@@ -50,6 +51,16 @@ export const JobList: React.FC<{
   const [showWhatsAppModal, setShowWhatsAppModal] = useState<Job | null>(null);
   const [customMsg, setCustomMsg] = useState('');
   const [editingCustomerJob, setEditingCustomerJob] = useState<Job | null>(null);
+  const [datePreset, setDatePreset] = useState<DatePreset>('all');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+
+  const pickPreset = (p: DatePreset) => {
+    setDatePreset(p);
+    const r = presetRange(p);
+    setDateFrom(r.from);
+    setDateTo(r.to);
+  };
 
   // Filtering
   const filteredJobs = jobs.filter((job) => {
@@ -59,18 +70,10 @@ export const JobList: React.FC<{
     if (categoryFilter !== 'all' && job.category !== categoryFilter) return false;
     // Priority
     if (priorityFilter !== 'all' && job.priority !== priorityFilter) return false;
-    // Search
-    if (searchQuery.trim() !== '') {
-      const q = searchQuery.toLowerCase();
-      const matchNumber = job.jobNumber.toLowerCase().includes(q);
-      const matchCustomer = job.customerName.toLowerCase().includes(q);
-      const matchPhone = job.customerPhone.includes(q);
-      const matchModel = job.deviceModel.toLowerCase().includes(q);
-      const matchImei = job.serialOrImei.toLowerCase().includes(q);
-      if (!matchNumber && !matchCustomer && !matchPhone && !matchModel && !matchImei) {
-        return false;
-      }
-    }
+    // Date (received date)
+    if (!jobInDateRange(job, dateFrom, dateTo)) return false;
+    // Search: job card number, name, phone, device, IMEI, typed dates
+    if (!jobMatchesQuery(job, searchQuery)) return false;
     return true;
   });
 
@@ -164,6 +167,55 @@ export const JobList: React.FC<{
             <option value="normal">🔵 Normal</option>
             <option value="low">🟢 Low</option>
           </select>
+
+          {/* Date filter */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {([
+              ['all', 'All dates'],
+              ['today', 'Today'],
+              ['yesterday', 'Yesterday'],
+              ['week', 'This week'],
+              ['month', 'This month'],
+            ] as [DatePreset, string][]).map(([id, label]) => (
+              <button
+                key={id}
+                onClick={() => pickPreset(id)}
+                className={`px-2.5 py-1.5 rounded-xl text-[11px] font-semibold transition ${
+                  datePreset === id
+                    ? 'bg-blue-600 text-white'
+                    : 'bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+            <input
+              type="date"
+              value={dateFrom}
+              onChange={(e) => { setDateFrom(e.target.value); setDatePreset('custom'); }}
+              title="From date"
+              className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 px-2 py-1 text-[11px] text-slate-700 dark:text-slate-300"
+            />
+            <span className="text-[11px] text-slate-400">to</span>
+            <input
+              type="date"
+              value={dateTo}
+              onChange={(e) => { setDateTo(e.target.value); setDatePreset('custom'); }}
+              title="To date"
+              className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 px-2 py-1 text-[11px] text-slate-700 dark:text-slate-300"
+            />
+          </div>
+
+          {searchQuery.trim() && (
+            <button
+              onClick={() => setSearchQuery('')}
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 text-[11px] font-semibold text-amber-700 dark:text-amber-300"
+              title="Clear search"
+            >
+              <Search className="w-3 h-3" />
+              <span>"{searchQuery.trim()}" ✕</span>
+            </button>
+          )}
         </div>
 
         <div className="text-xs text-slate-500 font-medium">

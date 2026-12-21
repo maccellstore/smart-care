@@ -28,6 +28,7 @@ import {
   CreditCard,
   Truck
 } from 'lucide-react';
+import { jobMatchesQuery } from '../../lib/jobSearch';
 
 export const ReceptionistDeskView: React.FC<{
   onSelectJob?: (job: Job) => void;
@@ -79,17 +80,8 @@ export const ReceptionistDeskView: React.FC<{
       if (hasRecentCall) return false;
     }
 
-    // Search query
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-      const match = 
-        job.jobNumber.toLowerCase().includes(q) ||
-        job.customerName.toLowerCase().includes(q) ||
-        job.customerPhone.includes(q) ||
-        job.deviceModel.toLowerCase().includes(q) ||
-        job.deviceBrand.toLowerCase().includes(q);
-      if (!match) return false;
-    }
+    // Search query: job card number, name, phone, device, IMEI, typed dates
+    if (!jobMatchesQuery(job, searchQuery)) return false;
 
     return true;
   });

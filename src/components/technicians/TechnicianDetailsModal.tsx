@@ -81,6 +81,11 @@ export const TechnicianDetailsModal: React.FC<TechnicianDetailsModalProps> = ({
       label: 'On Leave',
       color: 'bg-rose-500 text-white',
       badge: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800'
+    },
+    removed: {
+      label: 'Removed',
+      color: 'bg-slate-500 text-white',
+      badge: 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700'
     }
   };
 

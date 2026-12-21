@@ -83,7 +83,7 @@ export const TechnicianSparesView: React.FC = () => {
   const [showAddTechModal, setShowAddTechModal] = useState(false);
   const [deletingTech, setDeletingTech] = useState<User | null>(null);
 
-  const techs = users.filter(u => u.role === 'technician');
+  const techs = users.filter(u => u.role === 'technician' && u.status !== 'removed');
 
   // Filtered technicians
   const filteredTechs = techs.filter(tech => {

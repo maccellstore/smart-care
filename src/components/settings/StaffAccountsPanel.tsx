@@ -28,7 +28,7 @@ interface Invite { email: string; org_id: string; branch_id: string | null; role
 
 export const StaffAccountsPanel: React.FC = () => {
   const { profile, scope, branches, orgs, isSuper, isOrgAdmin } = useAuth();
-  const { addToast, ensureStaffMember } = useApp();
+  const { addToast, ensureStaffMember, removeStaffByEmail } = useApp();
   const [list, setList] = useState<StaffProfile[]>([]);
   const [invites, setInvites] = useState<Invite[]>([]);
   const [loading, setLoading] = useState(true);
@@ -81,9 +81,24 @@ export const StaffAccountsPanel: React.FC = () => {
     setSavingId(null);
     if (error) return addToast(`Could not update: ${error.message}`, 'error');
     if (['technician', 'receptionist', 'manager', 'admin'].includes(role)) {
-      ensureStaffMember({ email: p.email, name: p.full_name || p.email.split('@')[0], phone: p.phone || '', role: role as any, branchId: target });
+      ensureStaffMember({ email: p.email, name: p.full_name || p.email.split('@')[0], phone: p.phone || '', role: role as any, branchId: target, reactivate: true });
+    } else if (role === 'disabled') {
+      removeStaffByEmail(p.email);
     }
     addToast(`${p.full_name || p.email}: ${role} · ${branchName(target)}`, 'success');
+  };
+
+  /** Remove a staff member: block their login and take them off the staff list (old job cards keep their name) */
+  const removeStaff = async (p: StaffProfile) => {
+    if (p.id === profile?.id) return addToast('You cannot remove yourself.', 'warning');
+    const who = p.full_name || p.email;
+    if (!window.confirm(`Remove ${who}?\n\nTheir login will be blocked and they will be taken off the staff list. Old job cards keep their name. You can give access again later by changing their role here.`)) return;
+    setSavingId(p.id);
+    const { error } = await supabase.rpc('set_staff_access', { p_user: p.id, p_role: 'disabled', p_org: orgId, p_branch: p.branch_id || null });
+    setSavingId(null);
+    if (error) return addToast(`Could not remove: ${error.message}`, 'error');
+    if (!removeStaffByEmail(p.email)) addToast(`${who} has been removed and their login is blocked.`, 'success');
+    load();
   };
 
   const addInvite = async (e: React.FormEvent) => {
@@ -145,6 +160,17 @@ export const StaffAccountsPanel: React.FC = () => {
             >
               {savingId === p.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : p.org_id ? 'Save' : 'Approve'}
             </button>
+            {p.role !== 'disabled' && p.org_id && (
+              <button
+                disabled={savingId === p.id}
+                onClick={() => removeStaff(p)}
+                title="Remove this staff member"
+                className="flex items-center gap-1 px-3 py-2 rounded-xl border border-rose-200 dark:border-rose-900 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 disabled:opacity-40 text-xs font-bold"
+              >
+                <UserX className="w-3.5 h-3.5" />
+                Remove
+              </button>
+            )}
           </div>
         )}
       </div>

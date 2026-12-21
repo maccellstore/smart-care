@@ -551,7 +551,7 @@ export const NewJobModal: React.FC<{
                   onChange={(e) => setAssignedTechnicianId(e.target.value)}
                   className="w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500"
                 >
-                  {users.filter(u => u.role === 'technician' || u.role === 'admin').map(u => (
+                  {users.filter(u => (u.role === 'technician' || u.role === 'admin') && u.status !== 'removed').map(u => (
                     <option key={u.id} value={u.id}>{u.name} ({u.role})</option>
                   ))}
                 </select>

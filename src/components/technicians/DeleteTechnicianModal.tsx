@@ -42,7 +42,7 @@ export const DeleteTechnicianModal: React.FC<DeleteTechnicianModalProps> = ({
                   Delete Technician?
                 </h3>
                 <p className="text-xs text-rose-600 dark:text-rose-400 font-semibold">
-                  Permanent removal from staff directory
+                  Removes from the staff list and blocks their login
                 </p>
               </div>
             </div>

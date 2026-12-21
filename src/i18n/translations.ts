@@ -5,7 +5,7 @@ export const translations: Record<Language, Record<string, string>> = {
     // Brand & Topbar
     brandName: 'SmartCare Service Center',
     tagline: 'Mobile, MacBook, Laptop & Electronics Repair',
-    searchPlaceholder: 'Search jobs, IMEI, customer phone, spare parts...',
+    searchPlaceholder: 'Search job card #, name, phone, device, IMEI, date...',
     quickJob: 'New Job Card',
     notifications: 'Notifications',
     profile: 'Profile',
@@ -130,7 +130,7 @@ export const translations: Record<Language, Record<string, string>> = {
     // Brand & Topbar
     brandName: 'സ്മാർട്ട്കെയർ സർവീസ് സെന്റർ',
     tagline: 'മൊബൈൽ, മാക്ബുക്ക്, ലാപ്ടോപ്പ് & ഇലക്ട്രോണിക്സ് റിപ്പയറിംഗ്',
-    searchPlaceholder: 'ജോബ് #, IMEI, ഫോൺ നമ്പർ, സ്പെയർ പാർട്സ് തിരയുക...',
+    searchPlaceholder: 'ജോബ് കാർഡ് #, പേര്, ഫോൺ, ഡിവൈസ്, IMEI, തീയതി തിരയുക...',
     quickJob: 'പുതിയ ജോബ് കാർഡ്',
     notifications: 'അറിയിപ്പുകൾ',
     profile: 'പ്രൊഫൈൽ',

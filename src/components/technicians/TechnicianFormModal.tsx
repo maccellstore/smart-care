@@ -74,7 +74,7 @@ export const TechnicianFormModal: React.FC<TechnicianFormModalProps> = ({
   const [email, setEmail] = useState(technician?.email || '');
   const [emergencyContact, setEmergencyContact] = useState(technician?.emergencyContact || '');
   const [workbench, setWorkbench] = useState(technician?.workbench || `Bench #${existingCount + 1} - Precision Desk`);
-  const [status, setStatus] = useState<'active' | 'busy' | 'on_leave'>(technician?.status || 'active');
+  const [status, setStatus] = useState<'active' | 'busy' | 'on_leave'>(technician?.status && technician.status !== 'removed' ? technician.status : 'active');
   const [experienceYears, setExperienceYears] = useState(technician?.experienceYears ?? 4);
   const [commissionRate, setCommissionRate] = useState(technician?.commissionRate ?? 15);
   const [monthlyTarget, setMonthlyTarget] = useState(technician?.monthlyTarget ?? 45);

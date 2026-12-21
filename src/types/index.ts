@@ -36,7 +36,9 @@ export interface User {
   avatar?: string;
   specialization?: string[];
   workbench?: string;
-  status?: 'active' | 'on_leave' | 'busy';
+  /** 'removed' = taken off the staff list by the admin; kept so old job cards still show the name */
+  status?: 'active' | 'on_leave' | 'busy' | 'removed';
+  removedAt?: string;
   commissionRate?: number;
   experienceYears?: number;
   totalRepairsCompleted?: number;
