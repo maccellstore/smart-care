@@ -5,6 +5,24 @@ import './index.css';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { AuthScreen, PendingApprovalScreen, SetNewPasswordScreen, LoadingScreen } from './components/auth/AuthScreen';
 import { PublicTrackView } from './components/portal/PublicTrackView';
+import { registerSW } from 'virtual:pwa-register';
+
+// Keep the installed app on the newest version: check for an update when the app opens,
+// whenever it comes back to the screen, and every 30 minutes; reload as soon as one is ready.
+registerSW({
+  immediate: true,
+  onRegisteredSW(_swUrl, registration) {
+    if (!registration) return;
+    const check = () => {
+      if (navigator.onLine) registration.update().catch(() => {});
+    };
+    setInterval(check, 30 * 60 * 1000);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') check();
+    });
+    window.addEventListener('focus', check);
+  },
+});
 
 const STAFF_ROLES = ['admin', 'manager', 'technician', 'receptionist'];
 
