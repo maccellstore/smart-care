@@ -22,7 +22,9 @@ begin
     'sentiment', case when rating >= 4 then 'positive' when rating = 3 then 'neutral' else 'negative' end,
     'routedToGoogle', false, 'googleReviewClicked', false,
     'googleReviewName', p->>'name', 'googleUpdateTime', p->>'update_time',
-    'googleReplyState', p->'review_reply'->>'review_reply_state'
+    -- Google returns no state for a reply that is already public: treat that as APPROVED
+    'googleReplyState', case when p->'review_reply' is null or jsonb_typeof(p->'review_reply') = 'null' then null
+                             else coalesce(p->'review_reply'->>'review_reply_state', 'APPROVED') end
   );
 
   if old is null then
@@ -44,7 +46,7 @@ begin
         'repliedAt', coalesce(p->'review_reply'->>'update_time', old->>'repliedAt'))), updated_at = now()
     where collection = 'feedbacks' and id = fid
       and (old->>'googleUpdateTime' is distinct from p->>'update_time'
-           or old->>'googleReplyState' is distinct from p->'review_reply'->>'review_reply_state'
+           or old->>'googleReplyState' is distinct from fresh->>'googleReplyState'
            or old->>'reply' is distinct from coalesce(g_reply, old->>'reply'));
   end if;
 end $$;
