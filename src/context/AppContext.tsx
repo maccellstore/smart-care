@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useRef } from 'r
 import { useAuth } from './AuthContext';
 import { useCloudCollection, useCloudSetting, setCloudErrorHandler } from '../lib/cloudSync';
 import { supabase } from '../lib/supabase';
+import { addMissingRows, BACKUP_COLLECTIONS, BackupCollectionKey, BackupScope, BackupSettingKey, downloadFile, parseBackup, ParsedBackup } from '../lib/backup';
 import { localDate, localTime } from '../lib/money';
 import { BUILTIN_CATEGORIES, BUILTIN_BRANDS, EMPTY_CATALOG, Catalog, CategoryOption, slugify } from '../lib/catalog';
 
@@ -22,7 +23,6 @@ import {
   CustomerFeedback, 
   ReviewSettings,
   GoogleReviewsSync,
-  GoogleSyncConfig, 
   User, 
   UserRole, 
   Language, 
@@ -46,7 +46,6 @@ import {
   initialInvoices, 
   initialAppointments, 
   initialFeedbacks, 
-  initialGoogleSyncConfig, 
   initialUsers, 
   initialActivityLogs,
   initialCallLogs
@@ -64,7 +63,7 @@ export type NavTab =
   | 'appointments' 
   | 'feedback' 
   | 'reports' 
-  | 'google-sync' 
+  | 'data-backup' 
   | 'settings' 
   | 'customer-portal';
 
@@ -96,7 +95,6 @@ interface AppContextType {
   invoices: Invoice[];
   appointments: Appointment[];
   feedbacks: CustomerFeedback[];
-  googleSyncConfig: GoogleSyncConfig;
   activityLogs: ActivityLog[];
   callLogs: CustomerCallLog[];
   toasts: Toast[];
@@ -148,14 +146,16 @@ interface AppContextType {
   updateReviewSettings: (u: Partial<ReviewSettings>) => void;
   generateReviewReply: (fb: CustomerFeedback) => Promise<string>;
   replyToFeedback: (feedbackId: string, reply: string, byAI?: boolean) => void;
-  triggerGoogleSync: () => Promise<void>;
-  restoreFromGoogleBackup: () => void;
   resetAllData: () => void;
   adminSecurity: AdminSecurityConfig;
   updateAdminSecurity: (updates: Partial<AdminSecurityConfig>) => void;
   verifyAdminPassword: (password: string) => boolean;
   verifyRolePassword: (role: UserRole, password: string) => boolean;
-  exportDatabaseJSON: () => void;
+  /** false while records are still loading or could not be loaded; a backup made then would be incomplete */
+  backupReady: boolean;
+  backupCounts: Record<BackupCollectionKey, number>;
+  /** Returns false when no backup file was made. */
+  exportDatabaseJSON: () => boolean;
   importDatabaseJSON: (jsonString: string) => boolean;
   adminResetAllData: (mode?: 'demo' | 'wipe', adminPassword?: string, options?: { wipeInventory?: boolean }) => boolean;
   businessProfile: BusinessProfile;
@@ -266,7 +266,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [profile?.role]);
 
   const [users, setUsers, usersLoaded] = useCloudCollection<User>('users', scope, 'oldest-first');
-  const [callLogs, setCallLogs] = useCloudCollection<CustomerCallLog>('call_logs', scope);
+  const [callLogs, setCallLogs, callLogsLoaded] = useCloudCollection<CustomerCallLog>('call_logs', scope);
 
   const myStaffRecord = profile ? users.find(u => (u.email || '').toLowerCase() === profile.email.toLowerCase()) : undefined;
   const currentUser: User = myStaffRecord
@@ -327,16 +327,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // ---- Shared cloud data (same on every phone / computer) ----
   const [jobs, setJobs, jobsLoaded] = useCloudCollection<Job>('jobs', scope);
-  const [customers, setCustomers] = useCloudCollection<Customer>('customers', scope);
-  const [spareParts, setSpareParts] = useCloudCollection<SparePart>('spare_parts', scope);
-  const [technicianLedger, setTechnicianLedger] = useCloudCollection<TechnicianSpareLedgerItem>('tech_ledger', scope);
-  const [invoices, setInvoices] = useCloudCollection<Invoice>('invoices', scope);
-  const [appointments, setAppointments] = useCloudCollection<Appointment>('appointments', scope);
-  const [feedbacks, setFeedbacks] = useCloudCollection<CustomerFeedback>('feedbacks', scope);
-  const [activityLogs, setActivityLogs] = useCloudCollection<ActivityLog>('activity_logs', scope);
-  const [payments, setPayments] = useCloudCollection<Payment>('payments', scope);
-  const [purchases, setPurchases] = useCloudCollection<Purchase>('purchases', scope);
-  const [googleSyncConfig, setGoogleSyncConfig] = useCloudSetting<GoogleSyncConfig>('google_sync', initialGoogleSyncConfig, scope?.orgId ?? null, signedIn);
+  const [customers, setCustomers, customersLoaded] = useCloudCollection<Customer>('customers', scope);
+  const [spareParts, setSpareParts, sparePartsLoaded] = useCloudCollection<SparePart>('spare_parts', scope);
+  const [technicianLedger, setTechnicianLedger, technicianLedgerLoaded] = useCloudCollection<TechnicianSpareLedgerItem>('tech_ledger', scope);
+  const [invoices, setInvoices, invoicesLoaded] = useCloudCollection<Invoice>('invoices', scope);
+  const [appointments, setAppointments, appointmentsLoaded] = useCloudCollection<Appointment>('appointments', scope);
+  const [feedbacks, setFeedbacks, feedbacksLoaded] = useCloudCollection<CustomerFeedback>('feedbacks', scope);
+  const [activityLogs, setActivityLogs, activityLogsLoaded] = useCloudCollection<ActivityLog>('activity_logs', scope);
+  const [payments, setPayments, paymentsLoaded] = useCloudCollection<Payment>('payments', scope);
+  const [purchases, setPurchases, purchasesLoaded] = useCloudCollection<Purchase>('purchases', scope);
   const [businessProfile, setBusinessProfile] = useCloudSetting<BusinessProfile>('business', { ...DEFAULT_BUSINESS, name: orgName === 'Maccell' ? 'Maccell Service' : orgName, address: orgName === 'Maccell' ? DEFAULT_BUSINESS.address : '' }, scope?.orgId ?? null, isRealAdmin || profile?.role === 'manager');
   const cloudReady = signedIn && jobsLoaded && usersLoaded;
 
@@ -944,7 +943,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return job;
     }));
     logActivity('Photo Uploaded', `Added ${type} photo for Job ${jobId}`, 'job');
-    addToast('Photo synced with Google Drive attachments', 'success');
+    addToast('Photo saved to the job card', 'success');
   };
 
   // Customer Actions
@@ -1464,40 +1463,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [feedbacks, reviewSettings.autoReply, signedIn, currentUser?.role]);
 
-  // Google Sheets Backup
-  const triggerGoogleSync = async () => {
-    setGoogleSyncConfig(prev => ({ ...prev, syncStatus: 'syncing' }));
-    addToast('Initiating Google Sheets API v4 multi-tab backup...', 'info');
-
-    // Simulate API round-trip
-    await new Promise(r => setTimeout(r, 1200));
-
-    const now = new Date();
-    const timeFormatted = now.toLocaleDateString() + ' ' + now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-
-    setGoogleSyncConfig(prev => ({
-      ...prev,
-      lastSyncTimestamp: timeFormatted,
-      syncStatus: 'success',
-      backupTabs: [
-        { name: 'Jobs', rowsCount: jobs.length, lastUpdated: timeFormatted },
-        { name: 'Customers', rowsCount: customers.length, lastUpdated: timeFormatted },
-        { name: 'Invoices', rowsCount: invoices.length, lastUpdated: timeFormatted },
-        { name: 'Inventory', rowsCount: spareParts.length, lastUpdated: timeFormatted },
-        { name: 'Technicians', rowsCount: technicianLedger.length, lastUpdated: timeFormatted },
-        { name: 'Feedback', rowsCount: feedbacks.length, lastUpdated: timeFormatted },
-        { name: 'BackupLog', rowsCount: activityLogs.length + 1, lastUpdated: timeFormatted }
-      ]
-    }));
-
-    logActivity('Google Sheets Sync', `Exported ${jobs.length} jobs, ${customers.length} customers, ${invoices.length} invoices to Sheet: ${googleSyncConfig.sheetName}`, 'google_sync');
-    addToast('All database tables successfully backed up to Google Sheets!', 'success');
-  };
-
-  const restoreFromGoogleBackup = () => {
-    addToast('All data is already saved live in the cloud. Use Settings → Data Backup to import a JSON backup.', 'info');
-  };
-
   const resetAllData = () => {
     adminResetAllData('wipe', adminSecurity.passwordHash, { wipeInventory: true });
   };
@@ -1561,7 +1526,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setInvoices(initialInvoices);
       setAppointments(initialAppointments);
       setFeedbacks(initialFeedbacks);
-      setGoogleSyncConfig(initialGoogleSyncConfig);
       setActivityLogs(initialActivityLogs);
       setCallLogs(initialCallLogs);
 
@@ -1571,72 +1535,95 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  const exportDatabaseJSON = () => {
+  // JSON backup file: what goes in it is listed in lib/backup.ts
+  const backupCollections: Record<BackupCollectionKey, { id: string }[]> = {
+    jobs, customers, spareParts, technicianLedger, invoices, payments, purchases,
+    appointments, feedbacks, callLogs, users, activityLogs
+  };
+  const backupReady = signedIn && [
+    jobsLoaded, customersLoaded, sparePartsLoaded, technicianLedgerLoaded, invoicesLoaded, paymentsLoaded, purchasesLoaded,
+    appointmentsLoaded, feedbacksLoaded, callLogsLoaded, usersLoaded, activityLogsLoaded
+  ].every(Boolean);
+  const backupCounts = Object.fromEntries(
+    BACKUP_COLLECTIONS.map(({ key }) => [key, backupCollections[key].length])
+  ) as Record<BackupCollectionKey, number>;
+  const viewName = scope?.branchId ? currentBranch?.name || 'one branch' : 'All branches';
+
+  const exportDatabaseJSON = (): boolean => {
+    if (!backupReady || !scope) {
+      addToast('Records are not fully loaded, so no backup was made. Check the internet connection and try again.', 'error');
+      return false;
+    }
     try {
+      const backupScope: BackupScope = { orgId: scope.orgId, branchId: scope.branchId, branchName: viewName };
+      const settings: Record<BackupSettingKey, object> = { businessProfile, catalog, reviewSettings };
       const backupData = {
-        version: '1.0',
+        version: '1.1',
         exportedAt: new Date().toISOString(),
-        jobs,
-        customers,
-        spareParts,
-        technicianLedger,
-        invoices,
-        appointments,
-        feedbacks,
-        callLogs,
-        users,
-        activityLogs,
-        businessProfile
+        scope: backupScope,
+        ...backupCollections,
+        ...settings
       };
-      const jsonStr = JSON.stringify(backupData, null, 2);
-      const blob = new Blob([jsonStr], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `SmartCare_Database_Backup_${new Date().toISOString().substring(0, 10)}.json`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-      addToast('Complete store database JSON exported successfully!', 'success');
+      downloadFile(
+        JSON.stringify(backupData, null, 2),
+        'application/json',
+        `SmartCare_Database_Backup_${new Date().toISOString().substring(0, 10)}.json`
+      );
+      addToast('Backup file created. Check your downloads folder.', 'success');
+      return true;
     } catch (e) {
       addToast('Failed to export database backup', 'error');
+      return false;
     }
   };
 
   const importDatabaseJSON = (jsonString: string): boolean => {
-    try {
-      const data = JSON.parse(jsonString);
-      if (data.jobs && Array.isArray(data.jobs)) {
-        setJobs(data.jobs);
-      }
-      if (data.customers && Array.isArray(data.customers)) {
-        setCustomers(data.customers);
-      }
-      if (data.spareParts && Array.isArray(data.spareParts)) {
-        setSpareParts(data.spareParts);
-      }
-      if (data.invoices && Array.isArray(data.invoices)) {
-        setInvoices(data.invoices);
-      }
-      if (data.appointments && Array.isArray(data.appointments)) {
-        setAppointments(data.appointments);
-      }
-      if (data.feedbacks && Array.isArray(data.feedbacks)) {
-        setFeedbacks(data.feedbacks);
-      }
-      if (data.technicianLedger && Array.isArray(data.technicianLedger)) {
-        setTechnicianLedger(data.technicianLedger);
-      }
-      if (data.callLogs && Array.isArray(data.callLogs)) {
-        setCallLogs(data.callLogs);
-      }
-      addToast('Store database restored successfully from JSON file!', 'success');
-      return true;
-    } catch (e) {
-      addToast('Invalid backup JSON format. Import failed.', 'error');
+    if (!backupReady) {
+      addToast('Records are still loading. Wait a moment, then restore again.', 'error');
       return false;
     }
+    let backup: ParsedBackup;
+    try {
+      backup = parseBackup(jsonString);
+    } catch (e) {
+      addToast('This is not a valid SmartCare backup file. Nothing was changed.', 'error');
+      return false;
+    }
+
+    // Restoring replaces the records on screen, so one branch's file must not silently replace every branch
+    const from = backup.scope;
+    if (from && scope && (from.orgId !== scope.orgId || from.branchId !== scope.branchId)) {
+      const ok = window.confirm(
+        `This backup was made from "${from.branchName}"${from.orgId !== scope.orgId ? ' of another company' : ''}, but you are viewing "${viewName}".\n\n` +
+        `Restoring will REPLACE the records of "${viewName}" with the ones in this file. Continue?`
+      );
+      if (!ok) return false;
+    }
+
+    // Collections an older file does not have are left as they are
+    const { collections: c, settings: s } = backup;
+    if (c.jobs) setJobs(c.jobs);
+    if (c.customers) setCustomers(c.customers);
+    if (c.spareParts) setSpareParts(c.spareParts);
+    if (c.invoices) setInvoices(c.invoices);
+    if (c.payments) setPayments(c.payments);
+    if (c.purchases) setPurchases(c.purchases);
+    if (c.appointments) setAppointments(c.appointments);
+    if (c.feedbacks) setFeedbacks(c.feedbacks);
+    if (c.technicianLedger) setTechnicianLedger(c.technicianLedger);
+    if (c.callLogs) setCallLogs(c.callLogs);
+    // Staff who joined since the backup, and the history since then, are kept
+    if (c.users) setUsers(prev => addMissingRows(prev, c.users as User[]));
+    if (c.activityLogs) setActivityLogs(prev => addMissingRows(prev, c.activityLogs as ActivityLog[]));
+    if (s.businessProfile) setBusinessProfile(prev => ({ ...prev, ...s.businessProfile }));
+    if (s.catalog) setCatalog(prev => ({ ...prev, ...s.catalog }));
+    if (s.reviewSettings) setReviewSettings(prev => ({ ...prev, ...s.reviewSettings }));
+
+    addToast('Records restored from the backup file.', 'success');
+    if (backup.missing.length) {
+      addToast(`Not in this file, so left unchanged: ${backup.missing.join(', ')}`, 'warning');
+    }
+    return true;
   };
 
   return (
@@ -1662,7 +1649,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         invoices,
         appointments,
         feedbacks,
-        googleSyncConfig,
         activityLogs,
         toasts,
         notifications,
@@ -1710,13 +1696,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         updateReviewSettings,
         generateReviewReply,
         replyToFeedback,
-        triggerGoogleSync,
-        restoreFromGoogleBackup,
         resetAllData,
         adminSecurity,
         updateAdminSecurity,
         verifyAdminPassword,
         verifyRolePassword,
+        backupReady,
+        backupCounts,
         exportDatabaseJSON,
         importDatabaseJSON,
         adminResetAllData,

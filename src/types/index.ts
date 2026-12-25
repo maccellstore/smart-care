@@ -336,22 +336,6 @@ export interface ReviewSettings {
   tone: string;
 }
 
-export interface GoogleSyncConfig {
-  sheetId: string;
-  sheetName: string;
-  driveFolderId: string;
-  autoSyncInterval: 'hourly' | 'daily' | 'manual';
-  lastSyncTimestamp: string | null;
-  syncStatus: 'idle' | 'syncing' | 'success' | 'error';
-  isConnected: boolean;
-  googleUserEmail: string;
-  backupTabs: {
-    name: string;
-    rowsCount: number;
-    lastUpdated: string;
-  }[];
-}
-
 export interface ActivityLog {
   id: string;
   timestamp: string;
@@ -359,7 +343,7 @@ export interface ActivityLog {
   role: UserRole;
   action: string;
   details: string;
-  entityType: 'job' | 'invoice' | 'inventory' | 'customer' | 'technician' | 'google_sync';
+  entityType: 'job' | 'invoice' | 'inventory' | 'customer' | 'technician';
 }
 
 export interface GroundingChunk {

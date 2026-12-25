@@ -180,8 +180,8 @@ export function useCloudCollection<T extends { id: string }>(
         setLoaded(true);
       })
       .catch((e) => {
-        errorHandler(`Could not load ${collection}: ${e?.message || e}`);
-        setLoaded(true);
+        // stays "not loaded", so an empty list is never mistaken for the shop's real data (e.g. in a backup)
+        if (!cancelled) errorHandler(`Could not load ${collection}: ${e?.message || e}`);
       });
 
     return () => {
