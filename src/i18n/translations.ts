@@ -15,7 +15,6 @@ export const translations: Record<Language, Record<string, string>> = {
     darkMode: 'Dark Mode',
     pwaInstall: 'Install App',
     offlineMode: 'Offline Mode (Cached Data Active)',
-    backupNow: 'Backup to Google Sheets',
     
     // Navigation
     navDashboard: 'Dashboard',
@@ -28,7 +27,7 @@ export const translations: Record<Language, Record<string, string>> = {
     navAppointments: 'Appointments',
     navFeedback: 'Customer Feedback & Reviews',
     navReports: 'Reports & Analytics',
-    navGoogleSync: 'Google Sheets & Drive',
+    navDataBackup: 'Data Backup',
     navSettings: 'Settings & Staff',
     navCustomerPortal: 'Track My Device',
 
@@ -80,7 +79,6 @@ export const translations: Record<Language, Record<string, string>> = {
     priority: 'Priority',
     physicalCondition: 'Physical Inspection',
     photosBeforeAfter: 'Device Photos (Before / After)',
-    uploadDrive: 'Upload to Google Drive',
     printJobCard: 'Print Job Card',
     printInvoice: 'Print GST Invoice',
     sendWhatsApp: 'Send WhatsApp Update',
@@ -140,7 +138,6 @@ export const translations: Record<Language, Record<string, string>> = {
     darkMode: 'ഡാർക്ക് മോഡ്',
     pwaInstall: 'ആപ്പ് ഇൻസ്റ്റാൾ ചെയ്യുക',
     offlineMode: 'ഓഫ്‌ലൈൻ മോഡ് (കാഷെ ചെയ്ത വിവരങ്ങൾ)',
-    backupNow: 'ഗൂഗിൾ ഷീറ്റിലേക്ക് ബാക്കപ്പ് ചെയ്യുക',
 
     // Navigation
     navDashboard: 'ഡാഷ്‌ബോർഡ്',
@@ -153,7 +150,7 @@ export const translations: Record<Language, Record<string, string>> = {
     navAppointments: 'അപ്പോയിന്റ്മെന്റുകൾ',
     navFeedback: 'കസ്റ്റമർ റിവ്യൂ & ഫീഡ്ബാക്ക്',
     navReports: 'റിപ്പോർട്ടുകളും അനലിറ്റിക്സും',
-    navGoogleSync: 'ഗൂഗിൾ ഷീറ്റ്സ് & ഡ്രൈവ്',
+    navDataBackup: 'ഡാറ്റ ബാക്കപ്പ്',
     navSettings: 'സെറ്റിംഗ്സ് & സ്റ്റാഫ്',
     navCustomerPortal: 'ഡിവൈസ് ട്രാക്ക് ചെയ്യുക',
 
@@ -205,7 +202,6 @@ export const translations: Record<Language, Record<string, string>> = {
     priority: 'മുൻഗണന',
     physicalCondition: 'ബാഹ്യ പരിശോധന',
     photosBeforeAfter: 'ഫോട്ടോകൾ (മുമ്പ് / ശേഷം)',
-    uploadDrive: 'ഗൂഗിൾ ഡ്രൈവിലേക്ക് അപ്‌ലോഡ്',
     printJobCard: 'ജോബ് കാർഡ് പ്രിന്റ് ചെയ്യുക',
     printInvoice: 'ജിഎസ്ടി ഇൻവോയ്സ് പ്രിന്റ് ചെയ്യുക',
     sendWhatsApp: 'വാട്സ്ആപ്പ് സന്ദേശം അയക്കുക',

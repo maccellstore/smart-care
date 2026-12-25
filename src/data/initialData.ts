@@ -6,7 +6,6 @@ import {
   Invoice, 
   Appointment, 
   CustomerFeedback, 
-  GoogleSyncConfig, 
   User, 
   ActivityLog,
   CustomerCallLog
@@ -794,36 +793,7 @@ export const initialFeedbacks: CustomerFeedback[] = [
   }
 ];
 
-export const initialGoogleSyncConfig: GoogleSyncConfig = {
-  sheetId: '1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms',
-  sheetName: 'SmartCare_Master_Database_2026',
-  driveFolderId: '10yWq-xK89D_Z9yLm_SmartCareRoot',
-  autoSyncInterval: 'hourly',
-  lastSyncTimestamp: '2026-09-23 11:30 AM',
-  syncStatus: 'success',
-  isConnected: true,
-  googleUserEmail: 'maccellstorekannur@gmail.com',
-  backupTabs: [
-    { name: 'Jobs', rowsCount: 5, lastUpdated: '2026-09-23 11:30 AM' },
-    { name: 'Customers', rowsCount: 4, lastUpdated: '2026-09-23 11:30 AM' },
-    { name: 'Invoices', rowsCount: 2, lastUpdated: '2026-09-23 11:30 AM' },
-    { name: 'Inventory', rowsCount: 7, lastUpdated: '2026-09-23 11:30 AM' },
-    { name: 'Technicians', rowsCount: 4, lastUpdated: '2026-09-23 11:30 AM' },
-    { name: 'Feedback', rowsCount: 3, lastUpdated: '2026-09-23 11:30 AM' },
-    { name: 'BackupLog', rowsCount: 14, lastUpdated: '2026-09-23 11:30 AM' }
-  ]
-};
-
 export const initialActivityLogs: ActivityLog[] = [
-  {
-    id: 'log-1',
-    timestamp: '2026-09-23 11:30',
-    user: 'System AutoSync',
-    role: 'admin',
-    action: 'Google Sheets Cloud Backup',
-    details: 'Synced 7 tabs successfully to Google Sheet ID: 1BxiMVs0XRA5n...',
-    entityType: 'google_sync'
-  },
   {
     id: 'log-2',
     timestamp: '2026-09-23 11:00',

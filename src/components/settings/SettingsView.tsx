@@ -372,7 +372,7 @@ export const SettingsView: React.FC = () => {
                   <span>Admin (Master)</span>
                 </div>
                 <p className="text-[11px] text-slate-500 leading-relaxed">
-                  Has complete clearance to everything: Dashboard, Jobs, Invoices, Stock, Payroll, Financial Reports, Google Sync & Live Data Wipe.
+                  Has complete clearance to everything: Dashboard, Jobs, Invoices, Stock, Payroll, Financial Reports, Data Backup & Live Data Wipe.
                 </p>
               </div>
 
@@ -464,7 +464,7 @@ export const SettingsView: React.FC = () => {
                     <span>Download Complete Store Backup</span>
                   </h4>
                   <p className="text-[11px] text-slate-500 mt-1">
-                    Exports all repair jobs, client contacts, inventory items, and invoices as a formatted JSON file.
+                    Exports every record (jobs, customers, stock, invoices, payments, purchases and more) and the shop settings as a JSON file. Photos are not included.
                   </p>
                 </div>
                 <button
@@ -484,7 +484,7 @@ export const SettingsView: React.FC = () => {
                     <span>Restore Store from Backup JSON</span>
                   </h4>
                   <p className="text-[11px] text-slate-500 mt-1">
-                    Upload a previously downloaded SmartCare backup file to restore records.
+                    Replaces the current records with the ones in a SmartCare backup file. Older backup files also work.
                   </p>
                 </div>
                 <input

@@ -44,7 +44,11 @@ export const AdminResetDataModal: React.FC<AdminResetDataModalProps> = ({ isOpen
       setBusy(false);
       return setError('Wrong password. Data was NOT deleted.');
     }
-    exportDatabaseJSON(); // safety copy downloaded to this device first
+    // safety copy downloaded to this device first; without it nothing is deleted
+    if (!exportDatabaseJSON()) {
+      setBusy(false);
+      return setError('The backup file could not be made. Data was NOT deleted.');
+    }
     const ok = adminResetAllData('wipe', undefined, { wipeInventory });
     setBusy(false);
     if (ok) {

@@ -23,7 +23,6 @@ import {
   Upload, 
   CheckCircle2, 
   Sparkles, 
-  FolderSync, 
   ExternalLink,
   ChevronRight,
   ShieldCheck,
@@ -366,11 +365,11 @@ export const JobCardDetailModal: React.FC<{
                 </button>
               </div>
 
-              {/* Google Drive Folder Sync Notice */}
+              {/* Customer tracking link */}
               <div className="p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-500/20 text-xs text-emerald-800 dark:text-emerald-300 flex items-start gap-2.5">
-                <FolderSync className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                <ExternalLink className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
                 <div>
-                  <span className="font-bold block">Google Drive Sync:</span>
+                  <span className="font-bold block">Customer tracking link:</span>
                   <span className="text-[10px] font-mono text-emerald-700 dark:text-emerald-400">
                     /track?job={job.jobNumber}
                   </span>

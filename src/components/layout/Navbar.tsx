@@ -12,7 +12,7 @@ import {
   Globe, 
   Bell, 
   PlusCircle, 
-  CloudCheck, 
+  DatabaseBackup, 
   Shield, 
   Wrench, 
   Headphones, 
@@ -48,8 +48,6 @@ export const Navbar: React.FC<{
     currentUser, 
     searchQuery, 
     setSearchQuery,
-    googleSyncConfig,
-    triggerGoogleSync,
     jobs,
     spareParts,
     setActiveTab,
@@ -201,16 +199,16 @@ export const Navbar: React.FC<{
             <span>Google Search Radar</span>
           </button>
 
-          {/* Google Sheets Sync Quick Button */}
-          <button
-            onClick={triggerGoogleSync}
-            disabled={googleSyncConfig.syncStatus === 'syncing'}
-            className="hidden md:flex items-center gap-1.5 rounded-lg border border-emerald-500/20 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 transition disabled:opacity-50"
-            title={`Google Sheets Connected: ${googleSyncConfig.googleUserEmail}`}
-          >
-            <CloudCheck className={`w-3.5 h-3.5 ${googleSyncConfig.syncStatus === 'syncing' ? 'animate-spin' : ''}`} />
-            <span>{googleSyncConfig.syncStatus === 'syncing' ? 'Syncing...' : 'Sheets Backup'}</span>
-          </button>
+          {/* Data Backup page link (admin only, like the page itself) */}
+          {currentRole === 'admin' && (
+            <button
+              onClick={() => setActiveTab('data-backup')}
+              className="hidden md:flex items-center gap-1.5 rounded-lg border border-emerald-500/20 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 transition"
+            >
+              <DatabaseBackup className="w-3.5 h-3.5" />
+              <span>{t('navDataBackup')}</span>
+            </button>
+          )}
 
           {/* Quick New Job Button (Staff only) */}
           {currentRole !== 'customer' && (

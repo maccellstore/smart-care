@@ -12,7 +12,7 @@ import {
   CalendarClock, 
   Star, 
   BarChart3, 
-  CloudCheck, 
+  DatabaseBackup, 
   UserCheck, 
   Smartphone,
   RotateCcw,
@@ -125,9 +125,9 @@ export const Sidebar: React.FC<{ isOpen: boolean; onClose: () => void }> = ({ is
       roles: ['admin', 'manager']
     },
     {
-      id: 'google-sync',
-      label: t('navGoogleSync'),
-      icon: <CloudCheck className="w-4 h-4 text-teal-600" />,
+      id: 'data-backup',
+      label: t('navDataBackup'),
+      icon: <DatabaseBackup className="w-4 h-4 text-teal-600" />,
       roles: ['admin']
     },
     {
