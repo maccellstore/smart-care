@@ -62,8 +62,53 @@ export const buildStatusMessage = (job: Job, shopName: string, shopPhone?: strin
   return lines.join('\n');
 };
 
+export interface ShopDetails {
+  name?: string | null;
+  phone?: string | null;
+  address?: string | null;
+}
+
+/** Shop details for messages. The current branch's own phone and address win over the company's. */
+export const shopDetails = (business: ShopDetails, branch?: Pick<ShopDetails, 'phone' | 'address'>): ShopDetails => ({
+  name: business.name?.trim(),
+  phone: (branch?.phone || business.phone)?.trim(),
+  address: (branch?.address || business.address)?.trim(),
+});
+
+/** Ready-for-pickup message from the reception desk. Shop details that are not filled in are left out. */
+export const buildPickupMessage = (job: Job, shop: ShopDetails, language: string) => {
+  const total = job.finalCost || job.estimatedCost;
+  const balance = Math.max(0, total - job.advancePaid);
+  const parts = language === 'ml'
+    ? [
+        `പ്രിയ ${job.customerName}, ${shop.name ? `${shop.name}-ൽ` : 'ഞങ്ങളുടെ സർവീസ് സെന്ററിൽ'} നൽകിയ താങ്കളുടെ ${job.deviceBrand} ${job.deviceModel} (ജോബ് #${job.jobNumber}) റിപ്പയർ പൂർത്തിയായി റെഡിയായിരിക്കുന്നു.`,
+        `ആകെ ബിൽ: ₹${total}, അടയ്ക്കാനുള്ള ബാലൻസ്: ₹${balance}.`,
+        `ഇന്ന് വൈകിട്ട് 8 മണിക്ക് മുൻപായി കൗണ്ടറിൽ നിന്ന് കൈപ്പറ്റാവുന്നതാണ്.`,
+        shop.address && `ലൊക്കേഷൻ: ${shop.address}.`,
+        shop.phone && `ഫോൺ: ${shop.phone}.`,
+      ]
+    : [
+        `Dear ${job.customerName}, your ${job.deviceBrand} ${job.deviceModel} (Job #${job.jobNumber}) repair is completed and tested${shop.name ? ` at ${shop.name}` : ''}.`,
+        `Total: ₹${total}, Balance to Pay: ₹${balance}.`,
+        `You can collect your device today between 9:30 AM - 8:00 PM.`,
+        shop.address && `Location: ${shop.address}.`,
+        shop.phone && `Call: ${shop.phone}.`,
+      ];
+  return parts.filter(Boolean).join(' ');
+};
+
+/** Message a customer sends to the shop from the repair tracker. */
+export const buildStatusQuery = (jobNumber: string, shop: ShopDetails) =>
+  `Hi${shop.name ? ` ${shop.name}` : ''}, checking status for Job ${jobNumber}`;
+
+/** Reply to a customer who sent a repair inquiry from the diagnosis search. */
+export const buildInquiryReply = (customerName: string | undefined, deviceModel: string | undefined, shop: ShopDetails) =>
+  `Hi ${customerName || 'Customer'}, ${shop.name || 'we'} received your repair inquiry for ${deviceModel || 'your device'}. Our technician reviewed the Google diagnostic findings.`;
+
+export const whatsAppUrl = (phone: string, text: string) =>
+  `https://wa.me/${waNumber(phone)}?text=${encodeURIComponent(text)}`;
+
 /** Opens WhatsApp (app on phone, WhatsApp Web / Desktop on computer) with the message ready to send. */
 export const openWhatsApp = (phone: string, text: string) => {
-  const url = `https://wa.me/${waNumber(phone)}?text=${encodeURIComponent(text)}`;
-  window.open(url, '_blank');
+  window.open(whatsAppUrl(phone, text), '_blank');
 };

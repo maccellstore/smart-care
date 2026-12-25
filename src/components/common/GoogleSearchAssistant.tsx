@@ -40,7 +40,7 @@ export const GoogleSearchAssistant: React.FC<GoogleSearchAssistantProps> = ({
   } = useApp();
 
   const [customerName, setCustomerName] = useState(currentUser.role === 'customer' ? currentUser.name : '');
-  const [customerPhone, setCustomerPhone] = useState(currentUser.role === 'customer' ? '+91 98470 12345' : '');
+  const [customerPhone, setCustomerPhone] = useState(currentUser.role === 'customer' ? currentUser.phone || '' : '');
   const [deviceModel, setDeviceModel] = useState(initialDeviceModel);
   const [category, setCategory] = useState<ServiceCategory>('mobile');
   const [issue, setIssue] = useState(initialIssue);
@@ -69,8 +69,8 @@ export const GoogleSearchAssistant: React.FC<GoogleSearchAssistantProps> = ({
     setNotificationDispatched(false);
     try {
       const res = await performGoogleSearchDiagnosis({
-        customerName: customerName || 'SmartCare Customer',
-        customerPhone: customerPhone || '+91 98470 00000',
+        customerName: customerName || 'Customer',
+        customerPhone,
         deviceModel: deviceModel.trim(),
         issue: issue.trim(),
         category
@@ -189,7 +189,7 @@ export const GoogleSearchAssistant: React.FC<GoogleSearchAssistantProps> = ({
               required
               value={customerPhone}
               onChange={(e) => setCustomerPhone(e.target.value)}
-              placeholder="+91 98470 12345"
+              placeholder="10-digit mobile number"
               className="w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3.5 py-2.5 text-xs text-slate-900 dark:text-white"
             />
           </div>
@@ -233,7 +233,7 @@ export const GoogleSearchAssistant: React.FC<GoogleSearchAssistantProps> = ({
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
           <p className="text-[11px] text-slate-500 flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-            <span>Search query notifies SmartCare technical desk in real-time</span>
+            <span>Search query notifies our technical desk in real-time</span>
           </p>
 
           <button
@@ -263,7 +263,7 @@ export const GoogleSearchAssistant: React.FC<GoogleSearchAssistantProps> = ({
             <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
             <div>
               <p className="font-bold text-emerald-900 dark:text-emerald-200">
-                🔔 Live Search Notification Received by SmartCare Technical Desk!
+                🔔 Live Search Notification Received by Our Technical Desk!
               </p>
               <p className="text-[11px] text-emerald-700 dark:text-emerald-300">
                 Our workshop technicians have received your inquiry for <strong>{deviceModel}</strong>.
