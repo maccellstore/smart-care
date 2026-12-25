@@ -29,6 +29,7 @@ import {
   Truck
 } from 'lucide-react';
 import { jobMatchesQuery } from '../../lib/jobSearch';
+import { buildPickupMessage, openWhatsApp, shopDetails } from '../../lib/whatsapp';
 
 export const ReceptionistDeskView: React.FC<{
   onSelectJob?: (job: Job) => void;
@@ -42,7 +43,9 @@ export const ReceptionistDeskView: React.FC<{
     currentUser, 
     language,
     addToast,
-    setActiveTab
+    setActiveTab,
+    businessProfile,
+    currentBranch
   } = useApp();
   const t = useI18n(language);
 
@@ -141,13 +144,7 @@ export const ReceptionistDeskView: React.FC<{
 
   const generateWhatsAppMessage = (job: Job) => {
     const balance = Math.max(0, (job.finalCost || job.estimatedCost) - job.advancePaid);
-    const text = language === 'ml'
-      ? `പ്രിയ ${job.customerName}, സ്മാർട്ട്കെയർ സർവീസ് സെന്ററിൽ നൽകിയ താങ്കളുടെ ${job.deviceBrand} ${job.deviceModel} (ജോബ് #${job.jobNumber}) റിപ്പയർ പൂർത്തിയായി റെഡിയായിരിക്കുന്നു. ആകെ ബിൽ: ₹${job.finalCost || job.estimatedCost}, അടയ്ക്കാനുള്ള ബാലൻസ്: ₹${balance}. ഇന്ന് വൈകിട്ട് 8 മണിക്ക് മുൻപായി കൗണ്ടറിൽ നിന്ന് കൈപ്പറ്റാവുന്നതാണ്. ലൊക്കേഷൻ: സ്മാർട്ട്കെയർ, കണ്ണൂർ. ഫോൺ: +91 98470 12345.`
-      : `Dear ${job.customerName}, your ${job.deviceBrand} ${job.deviceModel} (Job #${job.jobNumber}) repair is completed and tested at SmartCare Service Center. Total: ₹${job.finalCost || job.estimatedCost}, Balance to Pay: ₹${balance}. You can collect your device today between 9:30 AM - 8:00 PM. SmartCare Kannur. Call: +91 98470 12345.`;
-
-    const cleanPhone = job.customerPhone.replace(/[^0-9]/g, '');
-    const url = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(text)}`;
-    window.open(url, '_blank');
+    openWhatsApp(job.customerPhone, buildPickupMessage(job, shopDetails(businessProfile, currentBranch), language));
 
     // Auto record WhatsApp sent call log
     addCallLog({

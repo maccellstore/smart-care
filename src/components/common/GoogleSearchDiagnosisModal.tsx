@@ -1,5 +1,6 @@
 import React from 'react';
 import { useApp } from '../../context/AppContext';
+import { buildInquiryReply, shopDetails, whatsAppUrl } from '../../lib/whatsapp';
 import { 
   X, 
   Search, 
@@ -27,7 +28,7 @@ export const GoogleSearchDiagnosisModal: React.FC<GoogleSearchDiagnosisModalProp
   onClose,
   onConvertToJob
 }) => {
-  const { markNotificationRead } = useApp();
+  const { markNotificationRead, businessProfile, currentBranch } = useApp();
 
   if (!notification) return null;
 
@@ -195,7 +196,7 @@ export const GoogleSearchDiagnosisModal: React.FC<GoogleSearchDiagnosisModalProp
                   <span>Call Customer</span>
                 </a>
                 <a
-                  href={`https://wa.me/${notification.customerPhone.replace(/[^0-9]/g, '')}?text=Hi%20${encodeURIComponent(notification.customerName || 'Customer')},%20SmartCare%20Service%20Center%20received%20your%20repair%20inquiry%20for%20${encodeURIComponent(notification.deviceModel || 'your device')}.%20Our%20technician%20reviewed%20the%20Google%20diagnostic%20findings.`}
+                  href={whatsAppUrl(notification.customerPhone, buildInquiryReply(notification.customerName, notification.deviceModel, shopDetails(businessProfile, currentBranch)))}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-xs"

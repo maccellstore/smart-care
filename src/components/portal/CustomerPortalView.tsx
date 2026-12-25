@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { useI18n, getStatusColor } from '../../i18n/translations';
 import { Job, JobStatus } from '../../types';
+import { buildStatusQuery, shopDetails, whatsAppUrl } from '../../lib/whatsapp';
 import { GoogleSearchAssistant } from '../common/GoogleSearchAssistant';
 import { 
   Search, 
@@ -26,7 +27,8 @@ export const CustomerPortalView: React.FC<{
   onOpenNewJob?: () => void;
   onPreloadJob?: (data: { customerName?: string; customerPhone?: string; deviceModel?: string; issue?: string }) => void;
 }> = ({ initialJobNumber = 'SC-2026-101', onOpenNewJob, onPreloadJob }) => {
-  const { jobs, language, submitCustomerFeedback, addToast } = useApp();
+  const { jobs, language, submitCustomerFeedback, addToast, businessProfile, currentBranch } = useApp();
+  const shop = shopDetails(businessProfile, currentBranch);
   const t = useI18n(language);
 
   const [activeSubTab, setActiveSubTab] = useState<'search' | 'track'>('search');
@@ -138,7 +140,7 @@ export const CustomerPortalView: React.FC<{
           <div className="rounded-3xl bg-gradient-to-r from-blue-700 via-indigo-700 to-purple-800 p-6 sm:p-8 text-white shadow-xl shadow-blue-500/10 text-center space-y-3">
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/20 text-xs font-bold backdrop-blur-xs">
               <Smartphone className="w-3.5 h-3.5" />
-              <span>SmartCare Client Repair Tracker</span>
+              <span>{shop.name ? `${shop.name} ` : ''}Client Repair Tracker</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
               Track Your Device Repair Live
@@ -153,7 +155,7 @@ export const CustomerPortalView: React.FC<{
                 type="text"
                 value={searchVal}
                 onChange={(e) => setSearchVal(e.target.value)}
-                placeholder="e.g. SC-2026-101 or 98470"
+                placeholder="e.g. SC-2026-101 or phone number"
                 className="flex-1 rounded-2xl bg-white text-slate-900 px-4 py-3 text-xs sm:text-sm font-semibold shadow-inner focus:outline-none"
               />
               <button
@@ -188,15 +190,17 @@ export const CustomerPortalView: React.FC<{
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
-                    <a
-                      href={`https://wa.me/919847012345?text=Hi%20SmartCare,%20checking%20status%20for%20Job%20${activeJob.jobNumber}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition"
-                    >
-                      <MessageSquare className="w-4 h-4" />
-                      <span>Chat with Technician</span>
-                    </a>
+                    {shop.phone && (
+                      <a
+                        href={whatsAppUrl(shop.phone, buildStatusQuery(activeJob.jobNumber, shop))}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition"
+                      >
+                        <MessageSquare className="w-4 h-4" />
+                        <span>Chat with Technician</span>
+                      </a>
+                    )}
                   </div>
                 </div>
 
